@@ -397,8 +397,7 @@ function withTimeout(promise, ms, what) {
     const btn = h('button', { id: IDS.tagsBtn, class: 'mtg-tags-btn', 'aria-label': 'Open MyTube Groups manager', title: 'MyTube Groups' },
       [h('span', { html: ICON.tags })]);
     btn.addEventListener('click', () => {
-      try { ext().runtime.sendMessage({ type: 'mytube-open-manager' }); }
-      catch (e) { window.open(ext().runtime.getURL('dashboard.html'), '_blank'); }
+      openMyTubeWorkspace?.();
     });
     mount.insertBefore(btn, mount.firstChild);
     diag('renderTagsButton: tags button mounted');

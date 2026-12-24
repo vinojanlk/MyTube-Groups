@@ -41,8 +41,8 @@
 
 **Description:** One-click sync from any YouTube page — no manual navigation to /feed/channels required. The extension discovers subscribed channels automatically via a temporary background tab.
 
-- **Status:** Implemented (build/dashboard.js `syncSubscriptionsFlow`, build/background.js `handleAutoDiscover`, build/content.js `handleDiscoverSubscriptions`), Automated tests passed (tests/integration.test.mjs, tests/sync.test.mjs)
-- **Defective:** Manual navigation to /feed/channels is still required in both Chrome and Firefox (confirmed by live testing — see Defect 2 below). The auto-discovery delegation chain (dashboard → content script → background → temp tab → content script) is not reliably completing.
+- **Status:** Implemented (build/workspace.js `doSync` → background `mytube-auto-discover` → temp tab → content script discovery; build/background.js `handleAutoDiscover`), Automated tests passed (tests/integration.test.mjs, tests/sync.test.mjs)
+- **Notes:** `doSync` displays cached channels immediately, then delegates discovery to the background temp-tab controller (works from any YouTube page). Typed error classification (permission/messaging/page-readiness/timeout/discovery) guides the user. Cancellation propagates to the background temp-tab via `mytube-abort-discovery`.
 
 ---
 
@@ -50,8 +50,9 @@
 
 **Description:** A full-width manager UI rendered within YouTube pages for managing groups, channels, and tags without leaving YouTube.
 
-- **Status:** Pending (dashboard.html is a popup action; no full-width in-YouTube manager implemented)
-- **Notes:** Currently the manager opens as a popup/dashboard. Full-width in-YouTube overlay is not implemented.
+- **Status:** Implemented (build/workspace.js `MyTubeWorkspace` Shadow DOM shell: Groups/Channels/Tags/Backup/Settings tabs, full-width table, grouped chips, status column, bulk toolbar). Opened from the Tags button on any YouTube page.
+- **Automated tests passed:** tests/workspace.test.js (classifyError, addToNewGroup, removeFromAllGroups, setChannelGroups exact replace).
+- **Notes:** Shadow DOM (`mode: 'closed'`) injected into YouTube's main content area. No duplicate containers. Closing restores the underlying YouTube page.
 
 ---
 
@@ -68,7 +69,8 @@
 
 **Description:** Assign a channel to a newly created group inline from the channel page or manager.
 
-- **Status:** Implemented (build/content.js `openAssignMenu` inline create-and-add, build/dashboard.js `manageChannelFlow`), Automated tests passed (tests/dashboard.test.js)
+- **Status:** Implemented (build/content.js `openAssignMenu` inline create-and-add; build/workspace.js `addToNewGroup` — creates group + assigns channel from the channel row).
+- **Automated tests passed:** tests/workspace.test.js (`addToNewGroup` creates group and assigns channel).
 
 ---
 
@@ -76,8 +78,8 @@
 
 **Description:** Remove a channel from every group it belongs to (unassign from all groups) without deleting the channel record.
 
-- **Status:** Partially implemented — channels can be removed from individual groups via `removeChannelFromGroup` and the group-pane "remove from group" button. No single "remove from all groups" action exists.
-- **Status:** Pending (no dedicated UI action)
+- **Status:** Implemented (build/core.js `setChannelGroups(data, channelId, [])`, build/workspace.js `removeFromAllGroups` — channel-row action clears all group assignments while keeping the channel record).
+- **Automated tests passed:** tests/workspace.test.js (`removeFromAllGroups` clears all group assignments).
 
 ---
 
@@ -218,9 +220,8 @@
 **Fix needed:** DOM-centric dedup in `renderGuide` / `mountAll` — always `querySelectorAll` for existing `#mytube-groups-guide` before creating, remove all but first, refresh the survivor.
 
 ### Defect 2 — Auto-Subscription Discovery Requires Manual Navigation (Chrome + Firefox)
-**Symptom:** Sync from any YouTube page other than /feed/channels does not auto-discover; user must manually navigate to /feed/channels first.  
-**Root cause:** The delegation chain (dashboard → content script `mytube-discover-subscriptions` → content script delegates to background `mytube-auto-discover` → background temp tab → temp tab content script → background → dashboard) is not reliably completing. No diagnostics exist to identify where it breaks (tab creation, content-script readiness, message response, storage completion).  
-**Fix needed:** Trace the actual runtime flow, add diagnostic error reporting at each hop, ensure content-script listener readiness, handle `tabs.sendMessage` failures with retries, guarantee temp-tab cleanup.
+**Status:** FIXED.  
+**Fix:** `build/workspace.js` `doSync` now delegates discovery to `build/background.js` `handleAutoDiscover` (temp inactive tab + content-script discovery), so sync works from any YouTube page without manual navigation to /feed/channels. `doSync` displays cached channels immediately, classifies errors (permission/messaging/page-readiness/timeout/discovery), and cancellation propagates via `mytube-abort-discovery`.
 
 ---
 

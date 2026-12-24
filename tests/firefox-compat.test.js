@@ -29,7 +29,7 @@ test('firefox: content_scripts run_at document_start and correct load order', ()
   const m = readManifest();
   const cs = m.content_scripts[0];
   assert.ok(cs.matches.includes('https://www.youtube.com/*'));
-  assert.deepStrictEqual(cs.js, ['build/core.js', 'build/discovery.js', 'build/content.js']);
+  assert.deepStrictEqual(cs.js, ['build/core.js', 'build/discovery.js', 'build/content.js', 'build/workspace.js']);
   assert.strictEqual(cs.run_at, 'document_start');
   assert.ok(Array.isArray(cs.css) && cssIncludes(cs.css, 'build/content.css'));
 });

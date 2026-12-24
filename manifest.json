@@ -25,7 +25,8 @@
       "js": [
         "build/core.js",
         "build/discovery.js",
-        "build/content.js"
+        "build/content.js",
+        "build/workspace.js"
       ],
       "css": [
         "build/content.css"

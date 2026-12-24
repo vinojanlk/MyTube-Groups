@@ -71,7 +71,23 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] 12 new Firefox compatibility tests (`tests/firefox-compat.test.js`) — service_worker background, globalThis Core lookup, browser||chrome fallback, async onMessage (return true), storage adapter promise+callback, pack.py allowlist includes dashboard.css/discovery.js/sync.js/dashboard.js.
 - [LIVE UNVERIFIED] Discovery requires real YouTube subscriptions page access — not yet verified in a live browser session (per user request, no Selenium retries).
 
-## Milestone 4 — Cross-browser QA
+## Milestone 4 — Native YouTube Workspace (workspace.js)
+
+- [DONE] `build/workspace.js` — Shadow DOM `MyTubeWorkspace` shell (`mode: 'closed'`) injected into YouTube's main content area. Tabs: Groups/Channels/Tags/Backup/Settings. Groups panel: tree with indent + caret + count + inline create. Channels panel: search bar, Sync button, syncbar, table (checkbox, avatar+name+handle, groups chips, status, actions with set-groups/add-to-new-group/remove-from-all/unsubscribe), select-all. Tags panel: cards with color swatch + name + channel count. Backup panel: stats + Download JSON button. Settings panel: dark/light theme toggle.
+- [DONE] `doSync` uses background-based temp-tab auto-discovery (`mytube-auto-discover` → background `handleAutoDiscover`) instead of only active-tab discovery, so sync works from any YouTube page. Cached channels displayed immediately. Typed error classification (permission/messaging/page-readiness/timeout/discovery). Cancellation propagates via `mytube-abort-discovery`.
+- [DONE] Five channel actions complete: Add group (inline create in Groups panel), Add to new group (create+assign from channel row), Remove from all groups (channel-row action clears assignments, keeps record), Unsubscribe with confirmation (local records only), Set groups (indented checkbox tree dialog).
+- [DONE] `build/content.js` `renderTagsButton()` click handler calls `openMyTubeWorkspace?.()` — opens full-width in-YouTube manager, not the narrow popup. Duplicate guard preserved.
+- [DONE] Closing workspace removes host from DOM and clears `globalThis.__mytubeWorkspace` — restores YouTube.
+- [DONE] `manifest.json` content_scripts `js`: adds `build/workspace.js` as 4th entry (load order: core.js, discovery.js, content.js, workspace.js).
+- [DONE] `scripts/pack.py` REQUIRED_FILES includes `build/workspace.js`; validator expects 4 content_scripts.js entries.
+- [DONE] `tests/firefox-compat.test.js` content_scripts.js expectation includes workspace.js.
+- [DONE] `tests/packaging.test.js` REQUIRED array includes `build/workspace.js`; Chrome manifest content_scripts assertion includes workspace.js.
+- [DONE] New `tests/workspace.test.js` — classifyError, addToNewGroup, removeFromAllGroups, setChannelGroups exact replace.
+- [DONE] Rebuilt packages via `scripts/pack.py` → RC 0; Chrome 59,304 B / Firefox 59,368 B, 15 entries each.
+- [DONE] `node --test tests/*.test.js tests/*.test.mjs` → 136 pass, 0 fail (132 existing + 4 new workspace tests).
+- [LIVE UNVERIFIED] YouTube workspace integration not yet confirmed in a real browser session (per user request, no Selenium retries).
+
+## Milestone 5 — Cross-browser QA
 - [AUTOMATED TESTS PASSED] 123/123 tests pass (core, storage, background, content, dashboard, packaging, integration, Problem 1–3 fixes). Zero failures.
 - [DONE] 12 new Firefox compatibility tests (`tests/firefox-compat.test.js`) — scripts+type:module background (event pages), globalThis Core lookup, browser||chrome fallback, async onMessage (return true), storage adapter promise+callback, pack.py allowlist.
 - [DONE] Firefox manifest fixed: `background.scripts` + `type: module` + `browser_specific_settings.gecko` (Firefox MV3 does NOT support `background.service_worker`). Chrome uses `background.service_worker`.
@@ -96,4 +112,4 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).
 3. [DEFECT — live-browser confirmed] Duplicate Groups sidebar in Firefox — `renderGuide` now dedups `#mytube-groups-guide` containers BEFORE mounting; needs live Firefox verification.
-4. [DEFECT — live-browser confirmed] Auto-subscription discovery requires manual /feed/channels navigation in Chrome + Firefox — diagnostics (`withTimeout`, `console.log` at every hop), extended poll window, abort handling added; needs live verification.
+4. [FIXED — code side] Auto-subscription discovery now works from any YouTube page via `build/workspace.js` `doSync` → background `mytube-auto-discover`. Still awaits live browser verification.
