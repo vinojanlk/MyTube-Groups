@@ -51,8 +51,20 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] README.md and PROJECT_ROADMAP.md updated.
 - [LIVE UNVERIFIED] YouTube integration not yet tested in a real browser session. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual live verification.
 
+
+## Phase 1 — Subscription Discovery & Synchronization
+- [DONE] `build/discovery.js` — UMD subscription discovery engine: `extractChannelIdFromUrl` (channel/@/c/user forms), `extractChannelFromElement`, `discoverSubscriptions` (deduplicated by stable channel identity), `isSubscriptionsPageUrl`, `scrollAndDiscover` for lazy-loaded lists.
+- [DONE] `build/sync.js` — Synchronization engine: `syncChannels` (throttled batched upserts, metadata diff, never deletes user groups/tags/settings), `discoverAndSync` (discovery + dedupe + sync), `getLastSyncInfo`, `recordSyncTime`.
+- [DONE] Dashboard UI: "Sync YouTube Subscriptions" button in Channels header, sync status line ("Last synced ... / Not synced yet"), imports `syncChannels`, `discoverAndSync`, `getLastSyncInfo` from `sync.js`.
+- [DONE] `manifest.json`: loads `build/discovery.js` after `core.js` and before `content.js`.
+- [DONE] `scripts/pack.py` REQUIRED_FILES includes `build/discovery.js` and `build/sync.js`; both ZIPs rebuilt (~42 KB each).
+- [DONE] `tests/discovery.test.js` — URL extraction, element extraction, dedup, subscription-page detection, scroll termination.
+- [DONE] `tests/sync.test.mjs` — upsert new channels, update metadata, skip identical, dedupe, empty array, last sync info, error propagation, groups/tags preserved.
+- [DONE] 84 tests passing (68 original + 16 Phase 1), 0 failed.
+- [LIVE UNVERIFIED] Discovery requires real YouTube subscriptions page access — not yet verified in a live browser session (per user request, no Selenium retries).
+
 ## Milestone 4 — Cross-browser QA (next)
-- [AUTOMATED TESTS PASSED] 68/68 tests pass (core, storage, background, content, dashboard, packaging). Zero failures.
+- [AUTOMATED TESTS PASSED] 84/84 tests pass (core, storage, background, content, dashboard, packaging). Zero failures.
 - [VISUAL RENDERING VERIFIED] Chrome dashboard UI loads and renders via file:// — groups tab, channels section, branding all visible.
 - [LIVE FUNCTIONALITY UNVERIFIED] YouTube integration not yet confirmed in a real browser. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual verification via unpacked extension load in chrome://extensions.
 - [TODO] Load unpacked in chrome://extensions (zero errors).
