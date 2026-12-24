@@ -23,7 +23,8 @@
     }
   ],
   "background": {
-    "service_worker": "build/background.js"
+    "service_worker": "build/background.js",
+    "type": "module"
   },
   "web_accessible_resources": [
     "/build/utf.js",
@@ -35,11 +36,10 @@
   ],
   "permissions": [
     "alarms",
+    "contextMenus",
+    "identity",
     "storage",
     "unlimitedStorage",
-    "identity",
-    "contextMenus",
-    "https://*.youtube.com/*",
     "webRequest"
   ],
   "host_permissions": [
