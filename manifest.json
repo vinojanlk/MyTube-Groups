@@ -6,7 +6,8 @@
   "version": "1.0.0",
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "tabs"
   ],
   "host_permissions": [
     "https://www.youtube.com/*"
@@ -23,6 +24,7 @@
       ],
       "js": [
         "build/core.js",
+        "build/discovery.js",
         "build/content.js"
       ],
       "css": [

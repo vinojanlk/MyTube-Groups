@@ -368,6 +368,23 @@ p { margin: 0; }
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.sync-status {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px;
+  font-size: 12px; color: var(--text-dim);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+.sync-status[hidden] { display: none !important; }
+#syncStatusIcon {
+  display: inline-grid; place-items: center;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--border-strong); font-size: 10px;
+}
+#syncStatus.syncing #syncStatusIcon { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field > span { font-size: 11px; color: var(--text-mute); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
 select, input[type="text"], input[type="url"], input[type="color"] {

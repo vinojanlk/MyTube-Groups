@@ -136,10 +136,18 @@
                 <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 Add channel
               </button>
+              <button class="btn ghost" id="btnSyncSubscriptions" type="button" title="Sync YouTube subscriptions">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 4v1M4 9.31A8 8 0 0 1 4 13a8 8 0 0 1 8 8a8 8 0 0 1 8-8a8 8 0 0 1-8-8ZM15 15a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1Z"/></svg>
+                Sync YouTube subscriptions
+              </button>
             </div>
           </header>
 
           <div class="filters">
+            <div class="sync-status" id="syncStatus" hidden>
+              <span id="syncStatusIcon" aria-hidden="true">⟳</span>
+              <span id="syncStatusText">Syncing subscriptions…</span>
+            </div>
             <label class="field">
               <span>Group</span>
               <select id="filterGroup"><option value="">All groups</option></select>

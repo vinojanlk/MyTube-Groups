@@ -395,6 +395,40 @@
       getState: () => ({ lastPageKey, href: location.href, mounted: registry.keys() }) };
   } catch (e) {}
 
+  // --- Subscription discovery: responds to dashboard requests (page context) ---
+  async function handleDiscoverSubscriptions() {
+    const Discovery = globalThis.MyTubeDiscovery;
+    if (!Discovery || !Discovery.isSubscriptionsPageUrl || !Discovery.scrollAndDiscover) {
+      return { error: 'Discovery engine not loaded.' };
+    }
+    if (!Discovery.isSubscriptionsPageUrl(location.href)) {
+      return { error: 'Open YouTube\'s subscriptions page first.' };
+    }
+    const entries = await Discovery.scrollAndDiscover(document, { maxScrolls: 20, scrollDelay: 1200 });
+    const channels = entries.map((e) => ({
+      id: e.id,
+      title: e.title,
+      url: e.url,
+      handle: e.handle || '',
+      icon: e.icon || ''
+    }));
+    return { channels };
+  }
+
+  // Listen for sync requests from the dashboard via runtime messaging.
+  try {
+    const api = ext();
+    if (api && api.runtime && api.runtime.onMessage) {
+      api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+        if (msg && msg.type === 'mytube-discover-subscriptions') {
+          handleDiscoverSubscriptions().then((result) => sendResponse(result));
+          return true; // keep channel open for async response
+        }
+        return false;
+      });
+    }
+  } catch (e) {}
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();
 })();

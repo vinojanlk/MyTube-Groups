@@ -11,6 +11,8 @@ import {
   bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag
 } from './storage.js';
 
+import { syncChannels, discoverAndSync, getLastSyncInfo } from './sync.js';
+
 const Core = globalThis.MyTubeCore;
 
 if (!Core) {
@@ -69,6 +71,9 @@ const els = {
   sortChannels: $('sortChannels'),
   btnClearFilters: $('btnClearFilters'),
   btnAddChannel: $('btnAddChannel'),
+  btnSyncSubscriptions: $('btnSyncSubscriptions'),
+  syncStatus: $('syncStatus'),
+  syncStatusText: $('syncStatusText'),
 
   bulkBar: $('bulkBar'),
   bulkCount: $('bulkCount'),
@@ -758,7 +763,88 @@ async function addChannelFlow() {
   }
 }
 
-// Replace a channel's group membership via checkboxes (no prompt).
+/* ------------------------------------------------------------ sync */
+
+async function renderSyncStatus() {
+  els.syncStatus.hidden = true;
+  els.syncStatusText.textContent = '';
+  els.syncStatus.classList.remove('syncing');
+  try {
+    const info = await getLastSyncInfo();
+    if (info.lastSynced) {
+      const when = new Date(info.lastSynced).toLocaleString();
+      els.syncStatusText.textContent = 'Last synced: ' + when + ' · ' +
+        info.channelCount + ' channel' + (info.channelCount === 1 ? '' : 's');
+      els.syncStatus.hidden = false;
+    }
+  } catch (err) {
+    // Silently ignore - sync status is informational only.
+  }
+}
+
+async function syncSubscriptionsFlow() {
+  els.syncStatus.hidden = false;
+  els.syncStatus.classList.add('syncing');
+  els.syncStatusText.textContent = 'Discovering subscriptions…';
+
+  try {
+    // Discovery runs in the YouTube page context (content script). We request
+    // it via the active YouTube tab and relay results through background.js.
+    const api = globalThis.browser || globalThis.chrome;
+    if (!api || !api.tabs || !api.runtime) {
+      throw new Error('Browser messaging API unavailable');
+    }
+
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url || !/^https:\/\/(www\.)?youtube\.com\//i.test(tab.url)) {
+      throw new Error('Open a YouTube page first, then sync from there.');
+    }
+
+    const response = await api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
+
+    if (!response || response.error) {
+      throw new Error(response && response.error ? response.error : 'No response from YouTube page');
+    }
+
+    const channels = response.channels || [];
+    if (!channels.length) {
+      await recordSyncTime();
+      els.syncStatus.classList.remove('syncing');
+      els.syncStatusText.textContent = 'No subscriptions found on this page.';
+      setTimeout(() => { els.syncStatus.hidden = true; }, 2500);
+      await renderSyncStatus();
+      await reload();
+      return;
+    }
+
+    // Persist through the shared storage API (groups, tags and settings preserved).
+    const summary = await syncChannels(channels, { recordTime: true });
+
+    els.syncStatus.classList.remove('syncing');
+    els.syncStatusText.textContent = 'Synced ' + summary.upserted + ' new · ' +
+      summary.updated + ' updated · ' + summary.skipped + ' unchanged';
+    setTimeout(() => { els.syncStatus.hidden = true; }, 3000);
+    await renderSyncStatus();
+    await reload();
+    toast('Subscription sync complete');
+  } catch (err) {
+    els.syncStatus.classList.remove('syncing');
+    els.syncStatusText.textContent = 'Sync failed: ' + (err.message || String(err));
+    els.syncStatus.classList.add('error');
+    setTimeout(() => { els.syncStatus.hidden = true; els.syncStatus.classList.remove('error'); }, 5000);
+    toast('Sync failed: ' + (err.message || String(err)), 'error');
+  }
+}
+
+async function recordSyncTime() {
+  try {
+    await updateSettings({ lastSynced: Date.now() });
+  } catch (e) {
+    // best-effort
+  }
+}
+
+/* ------------------------------------------------------------ channel management */
 async function manageChannelFlow(channelId) {
   const channel = state.data.channels[channelId];
   if (!channel) return;
@@ -1320,6 +1406,7 @@ function wireEvents() {
   });
 
   els.btnAddChannel.addEventListener('click', addChannelFlow);
+  els.btnSyncSubscriptions.addEventListener('click', syncSubscriptionsFlow);
 
   // Table selection and row actions
   els.channelsBody.addEventListener('change', (event) => {
@@ -1422,6 +1509,7 @@ async function boot() {
 
   wireEvents();
   renderAll();
+  await renderSyncStatus();
 
   if (Core.parseHashTarget(location.hash).groupId) {
     applyHashTarget();
