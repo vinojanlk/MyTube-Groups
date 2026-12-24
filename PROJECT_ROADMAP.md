@@ -32,7 +32,7 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `manifest.json`: loads `build/core.js` before `content.js`; added `web_accessible_resources`; removed duplicate `icons` key.
 - [DONE] `background.js`: adds guarded `mytube-open-manager` message handler.
 - [DONE] Clean allowlisted build (original/licensed files only). Proprietary `build/app.js`/`utf.js`/`ut.js`, `icon/patreon/*`, `META-INF/*`, `mozilla-recommendation.json`, `_locales`, `popup` excluded.
-- [NOT VERIFIED LIVE] No live browser/YouTube run performed this session (no browser automation executed). Persistence/SPA behavior verified only at unit/logic level.
+- [PARTIAL LIVE] Live browser QA run performed (Chrome only). Dashboard UI: PASS (loads, groups tab, channels section, branding, visual). YouTube integration: FAIL — YouTube did not load in automated Chrome with extension (page load timeout); content script injection not verified live. Firefox: NOT TESTED — unsigned XPI cannot be installed via WebDriver (`ERROR_SIGNEDSTATE_REQUIRED`).
 
 ## Milestone 3 — Dashboard UI
 - [DONE] `dashboard.html` — original application shell: collapsible sidebar (brand + Groups/Channels/Tags/Backup nav + theme toggle), topbar (global search, local-only meta), four tab panels, deep-link support, no inline `<script>` blocks, no inline `on*=` handlers, external `build/dashboard.css`.
@@ -49,9 +49,12 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] Packaging allowlist centralized in `scripts/pack.py`; `pack-zip.ps1` delegates to it; `build/dashboard.css` included.
 - [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (38,195 B), `release/mytube-groups-firefox.zip` (38,257 B) built and validated.
 - [DONE] README.md and PROJECT_ROADMAP.md updated.
-- [NOT VERIFIED LIVE] No live browser/YouTube run performed yet. Persistence/SPA behavior verified only at unit/logic level. Real browser testing is scheduled before Milestone 4 sign-off.
+- [PARTIAL LIVE] Live browser QA run performed (Chrome only). Dashboard UI: PASS (loads, groups tab, channels section, branding, visual). YouTube integration: FAIL — YouTube did not load in automated Chrome with extension (page load timeout); content script injection not verified live. Firefox: NOT TESTED — unsigned XPI cannot be installed via WebDriver (`ERROR_SIGNEDSTATE_REQUIRED`).
 
 ## Milestone 4 — Cross-browser QA (next)
+- [PARTIAL] Chrome — Dashboard UI loads & renders (file://); groups tab, channels section, branding all PASS. YouTube integration tests FAIL: YouTube did not load in extension context; group create dialog blocked by CORS on file:// (expected — works under chrome-extension://). localStorage empty is expected (uses chrome.storage).
+- [DEFECT] Chrome YouTube integration — content script injection not verified live; YouTube page load timed out in automated Chrome with extension. Need manual verification or headless-friendly flags.
+- [NOT TESTED] Firefox — cannot install unsigned extension via WebDriver (`ERROR_SIGNEDSTATE_REQUIRED`); needs signed XPI or manual about:debugging load.
 - [TODO] Load unpacked in chrome://extensions (zero errors).
 - [TODO] Load in about:debugging (Firefox).
 - [TODO] Verify persistence after reload and SPA navigation in a real browser (no duplicate/removed controls).
