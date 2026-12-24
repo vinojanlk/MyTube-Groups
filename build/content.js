@@ -31,6 +31,9 @@
   let observerTimer = null;
   let lastPageKey = null;
   let lastHref = location.href;
+  let mountingGuide = false; // prevents concurrent renderGuide() executions
+  let discoveryTabId = null; // tab created by extension for discovery (so we can close it)
+  let autoDiscoveryConsent = false; // user-consented temp-tab auto discovery
 
   // ---------- local storage adapter (chrome/browser, callback+promise) ----------
   function ext() { return globalThis.browser || globalThis.chrome; }
@@ -115,18 +118,40 @@
   }
 
   async function renderGuide() {
-    if (document.getElementById(IDS.guide)) return; // duplicate guard
-    const mount = findGuideMount();
-    if (!mount) {
-      diag('renderGuide: no guide mount found', { href: location.href });
-      return;
+    if (mountingGuide) return; // prevent concurrent executions
+    mountingGuide = true;
+    try {
+      // Clean up any duplicate guide containers left by prior remounts.
+      const dupes = document.querySelectorAll('#' + IDS.guide);
+      for (let i = 1; i < dupes.length; i++) {
+        dupes[i].remove();
+        diag('renderGuide: removed duplicate guide container');
+      }
+
+      const existing = document.getElementById(IDS.guide);
+      if (existing) {
+        // Already mounted: keep the single container, but refresh its contents
+        // from current storage so SPA navigation doesn't stale the UI.
+        await refreshGuide();
+        mountingGuide = false;
+        return;
+      }
+
+      const mount = findGuideMount();
+      if (!mount) {
+        diag('renderGuide: no guide mount found', { href: location.href });
+        mountingGuide = false;
+        return;
+      }
+      const data = await store.load();
+      const section = buildGuideSection(data);
+      // Insert at top of the guide content to feel native but non-destructive
+      mount.insertBefore(section, mount.firstChild);
+      if (!registry.claim('guide', section)) { /* keep DOM node anyway */ }
+      diag('renderGuide: sidebar mounted', { mountSelector: mount.tagName + '#' + (mount.id||'') });
+    } finally {
+      mountingGuide = false;
     }
-    const data = await store.load();
-    const section = buildGuideSection(data);
-    // Insert at top of the guide content to feel native but non-destructive
-    mount.insertBefore(section, mount.firstChild);
-    if (!registry.claim('guide', section)) { /* keep DOM node anyway */ }
-    diag('renderGuide: sidebar mounted', { mountSelector: mount.tagName + '#' + (mount.id||'') });
   }
 
   function buildGuideSection(data) {
@@ -226,6 +251,9 @@
     const fresh = buildGuideSection(data);
     if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
     else { const m = findGuideMount(); if (m) m.insertBefore(fresh, m.firstChild); }
+    // Keep the registry claim consistent with the live DOM node.
+    if (!registry.claim('guide', fresh)) { /* node already claimed, fine */ }
+    diag('renderGuide: sidebar refreshed', { guide: !!document.getElementById(IDS.guide) });
   }
 
   // ================= CHANNEL PAGE ASSIGNMENT =================
@@ -372,9 +400,22 @@
     await renderGuide();
     renderTagsButton();
     await renderChannelAssign();
+    cleanupStale();
     diag('mountAll complete', { guide: !!document.getElementById(IDS.guide),
       tagsBtn: !!document.getElementById(IDS.tagsBtn),
       assignWrap: !!document.getElementById(IDS.assignWrap) });
+  }
+
+  // Remove any duplicate injected containers beyond the first one.
+  function cleanupDuplicates() {
+    const forEachDup = (id) => {
+      const nodes = document.querySelectorAll('#' + id);
+      for (let i = 1; i < nodes.length; i++) nodes[i].remove();
+    };
+    forEachDup(IDS.guide);
+    forEachDup(IDS.tagsBtn);
+    forEachDup(IDS.assignWrap);
+    forEachDup(IDS.assignMenu);
   }
 
   function cleanupStale() {
@@ -383,11 +424,18 @@
       const w = document.getElementById(IDS.assignWrap); if (w) w.remove();
       const m = document.getElementById(IDS.assignMenu); if (m) m.remove();
     }
+    cleanupDuplicates();
   }
 
+  let lastMountKey = null;
   function debouncedRemount() {
     clearTimeout(observerTimer);
-    observerTimer = setTimeout(() => { mountAll().catch((e) => console.warn('[MyTube] remount', e)); }, 250);
+    observerTimer = setTimeout(() => {
+      const key = Core.pageKeyFromUrl(location.href);
+      if (key === lastMountKey) return; // same page, no remount needed
+      lastMountKey = key;
+      mountAll().catch((e) => console.warn('[MyTube] remount', e));
+    }, 250);
   }
 
   function startObserver() {
@@ -430,17 +478,77 @@
     if (!Discovery || !Discovery.isSubscriptionsPageUrl || !Discovery.scrollAndDiscover) {
       return { error: 'Discovery engine not loaded.' };
     }
-    if (!Discovery.isSubscriptionsPageUrl(location.href)) {
-      return { error: 'Open YouTube\'s subscriptions page first.' };
+
+    // If already on the subscriptions page, discover directly.
+    if (Discovery.isSubscriptionsPageUrl(location.href)) {
+      const entries = await Discovery.scrollAndDiscover(document, { maxScrolls: 5, scrollDelay: 400 });
+      const channels = entries.map((e) => ({
+        id: e.id,
+        title: e.title,
+        url: e.url,
+        handle: e.handle || '',
+        icon: e.icon || ''
+      }));
+      return { channels };
     }
-    const entries = await Discovery.scrollAndDiscover(document, { maxScrolls: 20, scrollDelay: 1200 });
-    const channels = entries.map((e) => ({
-      id: e.id,
-      title: e.title,
-      url: e.url,
-      handle: e.handle || '',
-      icon: e.icon || ''
-    }));
+
+    // Otherwise, auto-locate the subscription source: open a temporary inactive
+    // tab to YouTube's subscriptions page so discovery can run without
+    // disturbing the user's current video or browsing location.
+    // Only tabs created by this extension (tracked by discoveryTabId) are ever closed.
+    if (!autoDiscoveryConsent) {
+      return {
+        error: 'Auto discovery requires consent. Open YouTube\'s subscriptions page and sync from there, or enable one-click discovery in the dashboard.'
+      };
+    }
+
+    const api = ext();
+    if (!api || !api.tabs || !api.runtime) {
+      return { error: 'Browser tabs API unavailable.' };
+    }
+
+    const subUrl = 'https://www.youtube.com/feed/channels';
+    let tab;
+    try {
+      tab = await api.tabs.create({ url: subUrl, active: false });
+      discoveryTabId = tab.id;
+      diag('auto discovery: opened temp tab', { tabId: tab.id, url: subUrl });
+    } catch (e) {
+      return { error: 'Could not open subscriptions tab: ' + (e && e.message ? e.message : String(e)) };
+    }
+
+    // Poll the temp tab until it has loaded the subscriptions page.
+    let channels = [];
+    const maxPolls = 40; // ~10 seconds at 250ms
+    for (let p = 0; p < maxPolls; p++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        const updated = await api.tabs.get(tab.id);
+        if (!updated || updated.status !== 'complete') continue;
+      } catch (e) {
+        break; // tab closed or gone
+      }
+
+      // Ask the content script running in the temp tab to discover subscriptions.
+      // Our content script is injected into all YouTube pages via the manifest,
+      // so it is already present in the temp tab.
+      try {
+        const result = await api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
+        if (result && !result.error && result.channels) {
+          channels = result.channels;
+          break;
+        }
+      } catch (e) {
+        // Tab may not be ready yet; keep polling.
+      }
+    }
+
+    // Always close only the tab we created.
+    if (tab && tab.id && discoveryTabId === tab.id) {
+      try { await api.tabs.remove(tab.id); } catch (e) {}
+      discoveryTabId = null;
+    }
+
     return { channels };
   }
 
@@ -456,6 +564,12 @@
             sendResponse(result);
           });
           return true; // keep channel open for async response
+        }
+        if (msg && msg.type === 'mytube-set-auto-discovery-consent') {
+          autoDiscoveryConsent = !!msg.consent;
+          diag('runtime.onMessage: auto discovery consent set', { consent: autoDiscoveryConsent });
+          sendResponse({ ok: true });
+          return true;
         }
         return false;
       });

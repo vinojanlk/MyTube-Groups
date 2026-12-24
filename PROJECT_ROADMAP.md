@@ -45,9 +45,12 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
   - Theme toggle persisted via settings; cross-context `storage.onChanged` sync; `#group=` deep link + hashchange.
 - [DONE] `tests/dashboard.test.js` — markup hygiene (no inline scripts/handlers, core.js loads first), filterChannels, importPreview, parseHashTarget, autoTagMatch, bulk ops + storage integrity, setChannelGroups exact replace, nested-group delete preserves channels.
 - [DONE] `tests/packaging.test.js` — pack.py/PowerShell delegation, allowlist entries for both ZIPs, per-browser manifest background blocks, host URLs out of permissions.
-- [DONE] 68 tests passing (28 original M1/M2 + 35 M3/packaging), 0 failed.
+- [DONE] All 123 tests passing (M0–M3 + Phase 1 + Problem 1–3 fixes), 0 failed.
+  - Problem 1: Duplicate Groups Sidebar — fixed in `build/content.js` (`mountingGuide` mutex, `cleanupDuplicates()`, `lastMountKey` page-key guard).
+  - Problem 2: Automatic Subscription Discovery — one-click sync from any YouTube page via temp inactive tab + user consent (`mytube-set-auto-discovery-consent`).
+  - Problem 3: Slow Synchronization — Quick Sync / Full Sync, batched writes (batch 50, delay 100ms), `syncedCache`, progress reporting, Cancel (AbortSignal).
 - [DONE] Packaging allowlist centralized in `scripts/pack.py`; `pack-zip.ps1` delegates to it; `build/dashboard.css` included.
-- [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (38,195 B), `release/mytube-groups-firefox.zip` (38,257 B) built and validated.
+- [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (47,015 B), `release/mytube-groups-firefox.zip` (47,077 B) built and validated via `scripts/pack.py`.
 - [DONE] README.md and PROJECT_ROADMAP.md updated.
 - [LIVE UNVERIFIED] YouTube integration not yet tested in a real browser session. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual live verification.
 
@@ -67,13 +70,13 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [LIVE UNVERIFIED] Discovery requires real YouTube subscriptions page access — not yet verified in a live browser session (per user request, no Selenium retries).
 
 ## Milestone 4 — Cross-browser QA
-- [AUTOMATED TESTS PASSED] 88/88 tests pass (core, storage, background, content, dashboard, packaging, integration). Zero failures.
+- [AUTOMATED TESTS PASSED] 123/123 tests pass (core, storage, background, content, dashboard, packaging, integration, Problem 1–3 fixes). Zero failures.
 - [DONE] 12 new Firefox compatibility tests (`tests/firefox-compat.test.js`) — scripts+type:module background (event pages), globalThis Core lookup, browser||chrome fallback, async onMessage (return true), storage adapter promise+callback, pack.py allowlist.
 - [DONE] Firefox manifest fixed: `background.scripts` + `type: module` + `browser_specific_settings.gecko` (Firefox MV3 does NOT support `background.service_worker`). Chrome uses `background.service_worker`.
-- [DONE] `build/content.js`: `globalThis.MyTubeCore` lookup instead of `window.MyTubeCore` (Firefox isolated content-script scope); `diag()` development logging added at boot, mount, guide/tags/assign mounting, discovery, and runtime.onMessage registration.
+- [DONE] `build/content.js`: `globalThis.MyTubeCore` lookup instead of `window.MyTubeCore` (Firefox isolated content-script scope); `diag()` development logging added.
 - [DONE] `build/discovery.js` sets `globalThis.MyTubeDiscovery` (consistent with content.js `globalThis.MyTubeDiscovery` lookup).
 - [DONE] YouTube host permission `https://www.youtube.com/*` granted via `host_permissions` for both browsers.
-- [DONE] Both ZIPs rebuilt via `scripts/pack.py`: Chrome 44,098 B / Firefox 44,160 B (14 entries each, validated).
+- [DONE] Both ZIPs rebuilt via `scripts/pack.py`: Chrome 47,015 B / Firefox 47,077 B (14 entries each, validated).
 - [VISUAL RENDERING VERIFIED] Chrome dashboard UI loads and renders via file:// — groups tab, channels section, branding all visible.
 - [LIVE FUNCTIONALITY UNVERIFIED] YouTube integration not yet confirmed in a real browser. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual verification via unpacked extension load in chrome://extensions (Chrome) and about:debugging (Firefox).
 - [TODO] Load unpacked in chrome://extensions (zero errors).

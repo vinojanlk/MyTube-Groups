@@ -124,30 +124,49 @@
 
   // Repeatedly scroll and discover to handle YouTube's lazy-loaded lists.
   // Returns all unique channels found across scrolls.
+  // options: { maxScrolls, scrollDelay, signal (AbortSignal for cancellation),
+  //           alreadySeen (Set of channel IDs already known) }
   async function scrollAndDiscover(doc, options = {}) {
-    const maxScrolls = Math.max(1, options.maxScrolls || 10);
-    const scrollDelay = options.scrollDelay !== undefined ? options.scrollDelay : 1500;
+    const maxScrolls = Math.max(1, options.maxScrolls || 5);
+    const scrollDelay = options.scrollDelay !== undefined ? options.scrollDelay : 400;
+    const signal = options.signal;
+    const alreadySeen = options.alreadySeen || new Set();
     const allResults = [];
-    const seen = new Set();
+    const seen = new Set(alreadySeen);
+    let emptyScrolls = 0;
 
     const scrollable = doc.scrollingElement || doc.documentElement || doc.body;
 
     for (let i = 0; i < maxScrolls; i++) {
+      // Honor cancellation.
+      if (signal && signal.aborted) break;
+
       const results = discoverSubscriptions(doc);
       let newFound = 0;
       for (const r of results) {
+        if (signal && signal.aborted) break;
         if (!seen.has(r.id)) {
           seen.add(r.id);
           allResults.push(r);
           newFound++;
         }
       }
-      if (newFound === 0 && i > 0) break;
+
+      // Stop early if no new results on two consecutive scrolls (page exhausted).
+      if (newFound === 0) {
+        emptyScrolls++;
+        if (emptyScrolls >= 2) break;
+      } else {
+        emptyScrolls = 0;
+      }
+      if (i === maxScrolls - 1) break;
 
       const before = scrollable.scrollTop;
       scrollable.scrollTop = scrollable.scrollHeight;
 
       await new Promise((resolve) => setTimeout(resolve, scrollDelay));
+
+      if (signal && signal.aborted) break;
 
       const after = scrollable.scrollTop;
       if (after === before && i > 0) break;

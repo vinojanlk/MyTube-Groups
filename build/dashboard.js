@@ -32,7 +32,8 @@ const state = {
   filterGroup: '',
   filterTag: '',
   sort: 'name',
-  pendingImport: null
+  pendingImport: null,
+  syncAbort: null
 };
 
 const $ = (id) => document.getElementById(id);
@@ -74,6 +75,8 @@ const els = {
   btnSyncSubscriptions: $('btnSyncSubscriptions'),
   syncStatus: $('syncStatus'),
   syncStatusText: $('syncStatusText'),
+  syncMode: $('syncMode'),
+  btnCancelSync: $('btnCancelSync'),
 
   bulkBar: $('bulkBar'),
   bulkCount: $('bulkCount'),
@@ -769,6 +772,7 @@ async function renderSyncStatus() {
   els.syncStatus.hidden = true;
   els.syncStatusText.textContent = '';
   els.syncStatus.classList.remove('syncing');
+  els.syncStatus.classList.remove('error');
   try {
     const info = await getLastSyncInfo();
     if (info.lastSynced) {
@@ -782,10 +786,36 @@ async function renderSyncStatus() {
   }
 }
 
+async function setAutoDiscoveryConsent() {
+  const api = globalThis.browser || globalThis.chrome;
+  if (!api || !api.tabs || !api.runtime) return;
+  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.url || !/^https:\/\/(www\.)?youtube\.com\//i.test(tab.url)) return;
+  try {
+    await api.tabs.sendMessage(tab.id, { type: 'mytube-set-auto-discovery-consent', consent: true });
+  } catch (e) {
+    // Content script may not be ready yet; consent will be set on first sync attempt.
+  }
+}
+
 async function syncSubscriptionsFlow() {
+  const mode = els.syncMode ? els.syncMode.value : 'full';
+
+  // Request auto-discovery consent if we're on a YouTube page.
+  await setAutoDiscoveryConsent();
+
   els.syncStatus.hidden = false;
   els.syncStatus.classList.add('syncing');
-  els.syncStatusText.textContent = 'Discovering subscriptions…';
+  els.syncStatus.classList.remove('error');
+  els.btnSyncSubscriptions.disabled = true;
+  if (els.btnCancelSync) els.btnCancelSync.hidden = false;
+  if (els.syncMode) els.syncMode.disabled = true;
+
+  state.syncAbort = new AbortController();
+  const signal = state.syncAbort.signal;
+
+  let processed = 0;
+  let total = 0;
 
   try {
     // Discovery runs in the YouTube page context (content script). We request
@@ -800,6 +830,9 @@ async function syncSubscriptionsFlow() {
       throw new Error('Open a YouTube page first, then sync from there.');
     }
 
+    // Signal that discovery is starting.
+    els.syncStatusText.textContent = 'Requesting discovery…';
+
     const response = await api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
 
     if (!response || response.error) {
@@ -807,10 +840,16 @@ async function syncSubscriptionsFlow() {
     }
 
     const channels = response.channels || [];
+    total = channels.length;
+
     if (!channels.length) {
       await recordSyncTime();
       els.syncStatus.classList.remove('syncing');
       els.syncStatusText.textContent = 'No subscriptions found on this page.';
+      els.btnSyncSubscriptions.disabled = false;
+      if (els.btnCancelSync) els.btnCancelSync.hidden = true;
+      if (els.syncMode) els.syncMode.disabled = false;
+      state.syncAbort = null;
       setTimeout(() => { els.syncStatus.hidden = true; }, 2500);
       await renderSyncStatus();
       await reload();
@@ -818,11 +857,37 @@ async function syncSubscriptionsFlow() {
     }
 
     // Persist through the shared storage API (groups, tags and settings preserved).
-    const summary = await syncChannels(channels, { recordTime: true });
+    const summary = await syncChannels(channels, {
+      recordTime: true,
+      mode,
+      batchSize: 50,
+      delayMs: 100,
+      signal,
+      onProgress: (processedCount, totalCount) => {
+        processed = processedCount;
+        total = totalCount;
+        if (signal.aborted) return;
+        els.syncStatusText.textContent = 'Synced ' + processed + ' of ' + total + ' channels…';
+      }
+    });
+
+    if (signal.aborted) {
+      els.syncStatus.classList.remove('syncing');
+      els.syncStatusText.textContent = 'Sync cancelled.';
+      els.btnSyncSubscriptions.disabled = false;
+      if (els.btnCancelSync) els.btnCancelSync.hidden = true;
+      if (els.syncMode) els.syncMode.disabled = false;
+      state.syncAbort = null;
+      setTimeout(() => { els.syncStatus.hidden = true; }, 2000);
+      await renderSyncStatus();
+      await reload();
+      return;
+    }
 
     els.syncStatus.classList.remove('syncing');
     els.syncStatusText.textContent = 'Synced ' + summary.upserted + ' new · ' +
-      summary.updated + ' updated · ' + summary.skipped + ' unchanged';
+      summary.updated + ' updated · ' + summary.skipped + ' unchanged' +
+      (summary.cached ? ' · ' + summary.cached + ' cached' : '');
     setTimeout(() => { els.syncStatus.hidden = true; }, 3000);
     await renderSyncStatus();
     await reload();
@@ -833,6 +898,17 @@ async function syncSubscriptionsFlow() {
     els.syncStatus.classList.add('error');
     setTimeout(() => { els.syncStatus.hidden = true; els.syncStatus.classList.remove('error'); }, 5000);
     toast('Sync failed: ' + (err.message || String(err)), 'error');
+  } finally {
+    els.btnSyncSubscriptions.disabled = false;
+    if (els.btnCancelSync) els.btnCancelSync.hidden = true;
+    if (els.syncMode) els.syncMode.disabled = false;
+    state.syncAbort = null;
+  }
+}
+
+async function cancelSyncFlow() {
+  if (state.syncAbort) {
+    state.syncAbort.abort();
   }
 }
 
@@ -1407,6 +1483,7 @@ function wireEvents() {
 
   els.btnAddChannel.addEventListener('click', addChannelFlow);
   els.btnSyncSubscriptions.addEventListener('click', syncSubscriptionsFlow);
+  if (els.btnCancelSync) els.btnCancelSync.addEventListener('click', cancelSyncFlow);
 
   // Table selection and row actions
   els.channelsBody.addEventListener('change', (event) => {
