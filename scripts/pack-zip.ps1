@@ -1,3 +1,7 @@
+param(
+    [ValidateSet('chrome', 'firefox')]
+    [string]$Browser = 'chrome'
+)
 $ErrorActionPreference = 'Stop'
 $RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ReleaseDir = Join-Path $RootDir 'release'
@@ -12,9 +16,10 @@ if ($IsMyTube) {
         'build\content.js',
         'build\content.css',
         'build\storage.js',
+        'build\core.js',
         'icons'
     )
-    $ZipName = 'mytube-groups-verified.zip'
+    $ZipName = "mytube-groups-$Browser.zip"
 } else {
     $IncludeItems = @(
         'manifest.json',
@@ -51,6 +56,25 @@ try {
         $DestinationParent = Split-Path -Parent $DestinationPath
         New-Item -ItemType Directory -Force -Path $DestinationParent | Out-Null
         Copy-Item -Path $SourcePath -Destination $DestinationPath -Recurse -Force
+    }
+
+    # --- Rewrite manifest per browser so background block is valid ---
+    if ($IsMyTube) {
+        $ManifestPath = Join-Path $StagingDir 'manifest.json'
+        $Manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+        $BgPath = 'build/background.js'
+        if ($Browser -eq 'firefox') {
+            $Manifest.background = [pscustomobject]@{ scripts = @($BgPath); type = 'module' }
+            if (-not $Manifest.browser_specific_settings) {
+                $Manifest | Add-Member -NotePropertyName browser_specific_settings -NotePropertyValue ([pscustomobject]@{ gecko = [pscustomobject]@{ id = 'mytubegroups@vinojanlk.github.io'; strict_min_version = '109.0' } })
+            }
+        } else {
+            $Manifest.background = [pscustomobject]@{ service_worker = $BgPath; type = 'module' }
+            if ($Manifest.PSObject.Properties.Name -contains 'browser_specific_settings') {
+                $Manifest.PSObject.Properties.Remove('browser_specific_settings')
+            }
+        }
+        ($Manifest | ConvertTo-Json -Depth 20) | Set-Content -LiteralPath $ManifestPath -Encoding UTF8
     }
 
     Add-Type -AssemblyName System.IO.Compression

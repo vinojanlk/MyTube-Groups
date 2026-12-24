@@ -1,269 +1,129 @@
-// storage.js - Local storage management for MyTube Groups
-// All data stored in chrome.storage.local with JSON backup/import support
+// storage.js - Cross-browser local storage layer for MyTube Groups
+// Uses core.js for data model / normalization. Works on Chrome MV3 and Firefox.
 
-const STORAGE_KEY = 'myTubeGroupsData';
+import './core.js';
 
-// Default structure when no data exists
-const DEFAULT_DATA = {
-  groups: {},          // { [groupId]: { name, parentId, channels: [channelId], tags: [tagId] } }
-  channels: {},        // { [channelId]: { title, url, icon, lastFetched, watched: Set, playlists: [playlistId] } }
-  tags: {},            // { [tagId]: { name, color, channels: [channelId] } }
-  playlists: {},       // { [playlistId]: { title, url, groups: [groupId], tags: [tagId] } }
-  settings: {
-    autoFetchInterval: 30,    // minutes
-    hideWatchedByDefault: true,
-    darkMode: true
-  }
-};
+const Core = globalThis.MyTubeCore;
+const STORAGE_KEY = Core.STORAGE_KEY;
 
-// Initialize storage with defaults if empty
+function api() {
+  const a = globalThis.browser || globalThis.chrome;
+  if (!a || !a.storage || !a.storage.local) throw new Error('Extension storage API not available');
+  return a;
+}
+
+function localGet(key) {
+  return new Promise((resolve, reject) => {
+    try {
+      const a = api();
+      const p = a.storage.local.get(key, (res) => {
+        const err = a.runtime && a.runtime.lastError;
+        if (err) reject(new Error(err.message || String(err))); else resolve(res || {});
+      });
+      if (p && typeof p.then === 'function') p.then(resolve, reject);
+    } catch (e) { reject(e); }
+  });
+}
+
+function localSet(obj) {
+  return new Promise((resolve, reject) => {
+    try {
+      const a = api();
+      const p = a.storage.local.set(obj, () => {
+        const err = a.runtime && a.runtime.lastError;
+        if (err) reject(new Error(err.message || String(err))); else resolve();
+      });
+      if (p && typeof p.then === 'function') p.then(resolve, reject);
+    } catch (e) { reject(e); }
+  });
+}
+
+async function loadData() {
+  const raw = await localGet(STORAGE_KEY);
+  return Core.normalizeData(raw[STORAGE_KEY]);
+}
+
+async function saveData(data) {
+  await localSet({ [STORAGE_KEY]: Core.normalizeData(data) });
+  return data;
+}
+
+async function mutate(fn) {
+  const data = await loadData();
+  const result = await fn(data);
+  await saveData(data);
+  return result;
+}
+
 async function initStorage() {
-  const existing = await chrome.storage.local.get(STORAGE_KEY);
-  if (!existing[STORAGE_KEY] || JSON.stringify(existing[STORAGE_KEY]) === JSON.stringify(DEFAULT_DATA)) {
-    await chrome.storage.local.set({ [STORAGE_KEY]: JSON.parse(JSON.stringify(DEFAULT_DATA)) });
-  }
+  const raw = await localGet(STORAGE_KEY);
+  if (!raw[STORAGE_KEY]) await localSet({ [STORAGE_KEY]: Core.emptyData() });
 }
 
-// --- Groups ---
+const getAllGroups = () => loadData().then((d) => d.groups);
+const getAllChannels = () => loadData().then((d) => d.channels);
+const getAllTags = () => loadData().then((d) => d.tags);
+const getAllPlaylists = () => loadData().then((d) => d.playlists);
+const getSettings = () => loadData().then((d) => d.settings);
+const getChannel = (id) => loadData().then((d) => d.channels[id] || null);
 
-async function getAllGroups() {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY]?.groups || {};
-}
-
-async function createGroup(name, parentId = null) {
-  await initStorage();
-  const groups = await getAllGroups();
-  const groupId = `group_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  groups[groupId] = { name, parentId, channels: [], tags: [] };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { groups } });
-  return groupId;
-}
-
-async function renameGroup(groupId, newName) {
-  await initStorage();
-  const groups = await getAllGroups();
-  if (groups[groupId]) {
-    groups[groupId].name = newName;
-    await chrome.storage.local.set({ [STORAGE_KEY]: { groups } });
-  }
-}
-
-async function deleteGroup(groupId) {
-  await initStorage();
-  const groups = await getAllGroups();
-  const group = groups[groupId];
-  if (!group) return false;
-
-  // Remove group from all channels and tags
-  for (const [channelId, channel] of Object.entries(await getAllChannels())) {
-    channel.groups = channel.groups.filter(g => g !== groupId);
-  }
-  for (const [tagId, tag] of Object.entries(await getAllTags())) {
-    tag.channels = tag.channels.filter(c => c !== groupId);
-  }
-
-  delete groups[groupId];
-  await chrome.storage.local.set({ [STORAGE_KEY]: { groups } });
+const createGroup = (name, parentId = null) => mutate((d) => Core.createGroup(d, name, parentId));
+const renameGroup = (groupId, newName) => mutate((d) => Core.renameGroup(d, groupId, newName));
+const deleteGroup = (groupId) => mutate((d) => Core.deleteGroup(d, groupId));
+const moveGroup = (groupId, newParentId) => mutate((d) => Core.moveGroup(d, groupId, newParentId));
+const reorderGroup = (groupId, direction) => mutate((d) => Core.reorderGroup(d, groupId, direction));
+const addChannelToGroup = (channelId, groupId) => mutate((d) => Core.addChannelToGroup(d, channelId, groupId));
+const removeChannelFromGroup = (channelId, groupId) => mutate((d) => Core.removeChannelFromGroup(d, channelId, groupId));
+const setChannelGroups = (channelId, groupIds) => mutate((d) => Core.setChannelGroups(d, channelId, groupIds));
+const upsertChannel = (info) => mutate((d) => Core.upsertChannel(d, info));
+const removeChannel = (channelId) => mutate((d) => Core.removeChannel(d, channelId));
+const updateChannelWatched = (channelId, videoId, watched) => mutate((d) => {
+  const c = d.channels[channelId];
+  if (!c) return false;
+  const set = new Set(c.watched || []);
+  if (watched) set.add(videoId); else set.delete(videoId);
+  c.watched = [...set];
   return true;
-}
-
-async function addChannelToGroup(channelId, groupId) {
-  await initStorage();
-  const groups = await getAllGroups();
-  if (!groups[groupId]) return false;
-  if (!groups[groupId].channels.includes(channelId)) {
-    groups[groupId].channels.push(channelId);
-    await chrome.storage.local.set({ [STORAGE_KEY]: { groups } });
-  }
+});
+const getChannelWatchedVideos = (channelId) => loadData().then((d) => new Set((d.channels[channelId] && d.channels[channelId].watched) || []));
+const createTag = (name, color = '#845EC2') => mutate((d) => Core.createTag(d, name, color));
+const renameTag = (tagId, name) => mutate((d) => Core.renameTag(d, tagId, name));
+const deleteTag = (tagId) => mutate((d) => Core.deleteTag(d, tagId));
+const toggleChannelTag = (channelId, tagId) => mutate((d) => Core.toggleChannelTag(d, channelId, tagId));
+const addChannelToTag = (channelId, tagId) => mutate((d) => {
+  const c = d.channels[channelId]; const t = d.tags[tagId];
+  if (!c || !t) return false;
+  if (!c.tags.includes(tagId)) c.tags.push(tagId);
+  if (!t.channelIds.includes(channelId)) t.channelIds.push(channelId);
   return true;
-}
-
-async function removeChannelFromGroup(channelId, groupId) {
-  await initStorage();
-  const groups = await getAllGroups();
-  if (groups[groupId]) {
-    groups[groupId].channels = groups[groupId].channels.filter(c => c !== channelId);
-    await chrome.storage.local.set({ [STORAGE_KEY]: { groups } });
-  }
+});
+const removeChannelFromTag = (channelId, tagId) => mutate((d) => {
+  const c = d.channels[channelId]; const t = d.tags[tagId];
+  if (t) t.channelIds = t.channelIds.filter((x) => x !== channelId);
+  if (c) c.tags = c.tags.filter((x) => x !== tagId);
   return true;
-}
-
-// --- Channels ---
-
-async function getAllChannels() {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY]?.channels || {};
-}
-
-async function addChannel(channelId, title, url, icon = '') {
-  await initStorage();
-  const channels = await getAllChannels();
-  channels[channelId] = { title, url, icon, watched: new Set(), playlists: [] };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { channels } });
-  return channelId;
-}
-
-async function updateChannelWatched(channelId, videoId, watched) {
-  await initStorage();
-  const channels = await getAllChannels();
-  if (channels[channelId]) {
-    if (watched) {
-      channels[channelId].watched.add(videoId);
-    } else {
-      channels[channelId].watched.delete(videoId);
-    }
-    await chrome.storage.local.set({ [STORAGE_KEY]: { channels } });
-  }
-}
-
-async function getChannelWatchedVideos(channelId) {
-  const channels = await getAllChannels();
-  return channels[channelId]?.watched || new Set();
-}
-
-async function getChannel(channelId) {
-  const channels = await getAllChannels();
-  return channels[channelId] || null;
-}
-
-// --- Tags ---
-
-async function getAllTags() {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY]?.tags || {};
-}
-
-async function createTag(name, color = '#845EC2', channelIds = []) {
-  await initStorage();
-  const tags = await getAllTags();
-  const tagId = `tag_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  tags[tagId] = { name, color, channelIds };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { tags } });
-  return tagId;
-}
-
-async function addChannelToTag(channelId, tagId) {
-  await initStorage();
-  const tags = await getAllTags();
-  if (!tags[tagId]) return false;
-  if (!tags[tagId].channelIds.includes(channelId)) {
-    tags[tagId].channelIds.push(channelId);
-    await chrome.storage.local.set({ [STORAGE_KEY]: { tags } });
-  }
-  return true;
-}
-
-async function removeChannelFromTag(channelId, tagId) {
-  await initStorage();
-  const tags = await getAllTags();
-  if (tags[tagId]) {
-    tags[tagId].channelIds = tags[tagId].channelIds.filter(c => c !== channelId);
-    await chrome.storage.local.set({ [STORAGE_KEY]: { tags } });
-  }
-  return true;
-}
-
-// --- Playlists ---
-
-async function getAllPlaylists() {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY]?.playlists || {};
-}
-
-async function addPlaylist(playlistId, title, url, groupIds = [], tagIds = []) {
-  await initStorage();
-  const playlists = await getAllPlaylists();
-  playlists[playlistId] = { title, url, groupIds, tagIds };
-  await chrome.storage.local.set({ [STORAGE_KEY]: { playlists } });
+});
+const addPlaylist = (playlistId, title, url, groupIds = [], tagIds = []) => mutate((d) => {
+  d.playlists[playlistId] = { id: playlistId, title, url, groupIds, tagIds };
   return playlistId;
-}
-
-async function removePlaylist(playlistId) {
-  await initStorage();
-  const playlists = await getAllPlaylists();
-  delete playlists[playlistId];
-  await chrome.storage.local.set({ [STORAGE_KEY]: { playlists } });
+});
+const removePlaylist = (playlistId) => mutate((d) => { delete d.playlists[playlistId]; return true; });
+const updateSettings = (patch) => mutate((d) => { d.settings = Object.assign({}, d.settings, patch); return d.settings; });
+const exportData = () => loadData().then((d) => Core.exportJson(d));
+const importData = (jsonString, mode = 'merge') => mutate((d) => {
+  const next = Core.importJson(d, jsonString, mode);
+  Object.keys(d).forEach((k) => delete d[k]);
+  Object.assign(d, next);
   return true;
-}
-
-// --- Settings ---
-
-async function getSettings() {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return data[STORAGE_KEY]?.settings || DEFAULT_DATA.settings;
-}
-
-async function updateSettings(settings) {
-  await initStorage();
-  const current = await getSettings();
-  const updated = { ...current, ...settings };
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  data[STORAGE_KEY].settings = updated;
-  await chrome.storage.local.set(data);
-}
-
-// --- Export / Import Backup ---
-
-async function exportData() {
-  const data = await chrome.storage.local.get(STORAGE_KEY);
-  return JSON.stringify(data[STORAGE_KEY], null, 2);
-}
-
-async function importData(jsonString) {
-  try {
-    const imported = JSON.parse(jsonString);
-    await initStorage();
-    const current = await getAllChannels();
-    const currentGroups = await getAllGroups();
-    const currentTags = await getAllTags();
-    const currentPlaylists = await getAllPlaylists();
-
-    // Merge imported data with existing (imported takes precedence for conflicts)
-    if (imported.groups) currentGroups.groups = imported.groups;
-    if (imported.channels) current.channels = imported.channels;
-    if (imported.tags) currentTags.tags = imported.tags;
-    if (imported.playlists) currentPlaylists.playlists = imported.playlists;
-
-    // Store merged data
-    await chrome.storage.local.set({
-      [STORAGE_KEY]: {
-        groups: currentGroups.groups,
-        channels: current.channels,
-        tags: currentTags.tags,
-        playlists: currentPlaylists.playlists,
-        settings: imported.settings || current.settings
-      }
-    });
-    return true;
-  } catch (error) {
-    console.error('Import error:', error);
-    return false;
-  }
-}
+});
 
 export {
-  initStorage,
-  getAllGroups,
-  createGroup,
-  renameGroup,
-  deleteGroup,
-  addChannelToGroup,
-  removeChannelFromGroup,
-  getAllChannels,
-  addChannel,
-  updateChannelWatched,
-  getChannelWatchedVideos,
-  getChannel,
-  getAllTags,
-  createTag,
-  addChannelToTag,
-  removeChannelFromTag,
-  getAllPlaylists,
-  addPlaylist,
-  removePlaylist,
-  getSettings,
-  updateSettings,
-  exportData,
-  importData
+  initStorage, loadData, saveData, mutate,
+  getAllGroups, createGroup, renameGroup, deleteGroup, moveGroup, reorderGroup,
+  addChannelToGroup, removeChannelFromGroup, setChannelGroups,
+  getAllChannels, getChannel, upsertChannel, removeChannel, updateChannelWatched, getChannelWatchedVideos,
+  getAllTags, createTag, renameTag, deleteTag, toggleChannelTag, addChannelToTag, removeChannelFromTag,
+  getAllPlaylists, addPlaylist, removePlaylist,
+  getSettings, updateSettings,
+  exportData, importData
 };

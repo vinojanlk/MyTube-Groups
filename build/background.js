@@ -1,159 +1,105 @@
-// background.js - Background service worker for MyTube Groups
-// Fetches YouTube RSS feeds, manages alarms, and handles storage
+// background.js - Service worker / event page for MyTube Groups
+// Uses the shared storage.js architecture (chrome/browser fallback). No undefined refs.
+
+import { initStorage, loadData, saveData, getAllChannels, getSettings } from './storage.js';
 
 const RSS_BASE = 'https://www.youtube.com/feeds/videos.xml?channel_id=';
-const FETCH_INTERVAL = 30; // minutes - configurable via settings
+const DEFAULT_FETCH_INTERVAL = 30; // minutes
 
-let fetchTimeout = null;
-
-// Initialize on install
-chrome.runtime.onInstalled.addListener(async () => {
-  await chrome.storage.local.set({
-    myTubeGroupsVersion: '1.0.0'
-  });
-  setupAlarms();
-});
-
-// Setup periodic alarms for feed fetching
-function setupAlarms() {
-  chrome.alarms.clearAll();
-
-  // Main fetch alarm - every 30 minutes
-  chrome.alarms.create('fetchFeeds', { periodInMinutes: FETCH_INTERVAL });
-
-  // Quick health check alarm - every 5 minutes
-  chrome.alarms.create('healthCheck', { periodInMinutes: 5 });
+function ext() {
+  return globalThis.browser || globalThis.chrome;
+}
+function extFetch(url, opts) {
+  // Both Chrome MV3 and Firefox expose global fetch in the worker/event page.
+  return fetch(url, opts);
+}
+function manifestVersion() {
+  try { return ext().runtime.getManifest().version; } catch (e) { return '0.0.0'; }
 }
 
-// Handle alarm events
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === 'fetchFeeds') {
-    await fetchAllFeeds();
-  } else if (alarm.name === 'healthCheck') {
-    await performHealthCheck();
-  }
-});
-
-// Fetch all channels' RSS feeds
-async function fetchAllFeeds() {
-  try {
-    const channels = await storage.getAllChannels();
-    const channelIds = Object.keys(channels);
-
-    if (channelIds.length === 0) return;
-
-    // Fetch in batches to avoid overwhelming
-    const batchSize = 5;
-    for (let i = 0; i < channelIds.length; i += batchSize) {
-      const batch = channelIds.slice(i, i + batchSize);
-      await Promise.all(batch.map(channelId => fetchChannelFeed(channelId)));
-      // Small delay between batches
-      await new Promise(resolve => setTimeout(resolve, 1000));
-    }
-  } catch (error) {
-    console.error('Error fetching feeds:', error);
-  }
+async function setupAlarms() {
+  const a = ext();
+  if (!a || !a.alarms) return;
+  const settings = await getSettings().catch(() => ({ autoFetchInterval: DEFAULT_FETCH_INTERVAL }));
+  const minutes = Math.max(5, Number(settings.autoFetchInterval) || DEFAULT_FETCH_INTERVAL);
+  await a.alarms.clearAll();
+  a.alarms.create('fetchFeeds', { periodInMinutes: minutes });
+  a.alarms.create('healthCheck', { periodInMinutes: 5 });
 }
 
-// Fetch RSS feed for a single channel
+// Parse RSS XML. In a service worker there is no DOM, so use a regex-based extractor.
+function parseRSSFeed(xmlText) {
+  const items = [];
+  const itemRe = /<entry\b[\s\S]*?<\/entry>|<item\b[\s\S]*?<\/item>/g;
+  const blocks = xmlText.match(itemRe) || [];
+  for (const block of blocks) {
+    const pick = (tag) => {
+      const m = block.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)<\\/' + tag + '>'));
+      return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, '').trim() : '';
+    };
+    const link = (block.match(/<link[^>]*href="([^"]+)"/) || block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '';
+    const title = pick('title');
+    const published = pick('published') || pick('pubDate');
+    const videoIdMatch = link.match(/[?&]v=([\w-]+)/) || block.match(/<yt:videoId>([\w-]+)<\/yt:videoId>/);
+    items.push({
+      id: videoIdMatch ? videoIdMatch[1] : link,
+      title: title || 'Unknown',
+      link,
+      pubDate: published,
+      thumbnail: (block.match(/<media:thumbnail[^>]*url="([^"]+)"/) || [])[1] || ''
+    });
+  }
+  return items;
+}
+
 async function fetchChannelFeed(channelId) {
   try {
-    const response = await fetch(`${RSS_BASE}${channelId}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-      }
-    });
-
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-    const text = await response.text();
+    const res = await extFetch(RSS_BASE + channelId, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
     const videos = parseRSSFeed(text);
-
-    // Update channel with fetched videos
-    await storage.updateChannelVideos(channelId, videos);
-  } catch (error) {
-    console.error(`Error fetching feed for channel ${channelId}:`, error);
+    const data = await loadData();
+    if (data.channels[channelId]) {
+      data.channels[channelId].lastFetched = Date.now();
+    }
+    await saveData(data);
+    return videos.length;
+  } catch (e) {
+    console.error('Feed fetch failed for', channelId, e && e.message);
+    return 0;
   }
 }
 
-// Parse RSS XML feed into video entries
-function parseRSSFeed(xmlText) {
-  const parser = new DOMParser();
-  const xml = parser.parseFromString(xmlText, 'application/xml');
-
-  if (xml.querySelector('parsererror')) {
-    throw new Error('Invalid RSS feed');
-  }
-
-  const items = xml.querySelectorAll('item');
-  const videos = [];
-
-  items.forEach(item => {
-    const title = item.querySelector('title')?.textContent || 'Unknown';
-    const description = item.querySelector('description')?.textContent || '';
-    const link = item.querySelector('link')?.textContent || '';
-    const pubDate = item.querySelector('pubDate')?.textContent || '';
-    const thumbnail = item.querySelector('thumbnail')?.getAttribute('url') || '';
-
-    videos.push({
-      id: generateVideoId(link),
-      title,
-      description,
-      link,
-      pubDate,
-      thumbnail
-    });
-  });
-
-  // Sort by publication date (newest first)
-  videos.sort((a, b) => new Date(b.pubDate) - new Date(a.pubDate));
-
-  return videos;
-}
-
-// Generate a unique video ID from the YouTube link
-function generateVideoId(link) {
-  const match = link?.match(/\/v\/([^?]+)|\\?v=([^&]+)/);
-  return match ? match[1] || match[2] : link;
-}
-
-// Update channel's video cache
-async function updateChannelVideos(channelId, newVideos) {
-  try {
-    const channels = await storage.getAllChannels();
-    const channel = channels[channelId];
-    if (!channel) return;
-
-    // Merge new videos with existing, deduplicate by ID
-    const existingIds = new channel.videos || [];
-    const allVideos = [...new Set([...existingIds, ...newVideos.map(v => v.id)])];
-
-    // Keep only the most recent videos (limit to 100)
-    const limitedVideos = allVideos.slice(0, 100);
-
-    channels[channelId].videos = limitedVideos;
-    channels[channelId].lastFetched = Date.now();
-
-    await storage.setAllChannels(channels);
-  } catch (error) {
-    console.error(`Error updating videos for channel ${channelId}:`, error);
+async function fetchAllFeeds() {
+  const channels = await getAllChannels();
+  const ids = Object.keys(channels);
+  for (let i = 0; i < ids.length; i += 5) {
+    await Promise.all(ids.slice(i, i + 5).map((id) => fetchChannelFeed(id)));
+    await new Promise((r) => setTimeout(r, 1000));
   }
 }
 
-// Perform health check (log stats, etc.)
 async function performHealthCheck() {
-  const stats = {
+  const channels = await getAllChannels().catch(() => ({}));
+  console.log('MyTube Groups health:', {
     timestamp: Date.now(),
-    channelCount: (await storage.getAllChannels()).length,
-    version: await getManifestVersion()
-  };
-  console.log('MyTube Groups Health Check:', stats);
+    channelCount: Object.keys(channels).length,
+    version: manifestVersion()
+  });
 }
 
-// Get current manifest version
-async function getManifestVersion() {
-  const result = await chrome.runtime.getManifest();
-  return result.version;
+const e = ext();
+if (e && e.runtime && e.runtime.onInstalled) {
+  e.runtime.onInstalled.addListener(async () => {
+    try { await initStorage(); } catch (err) { console.error(err); }
+    await setupAlarms();
+  });
+}
+if (e && e.alarms && e.alarms.onAlarm) {
+  e.alarms.onAlarm.addListener(async (alarm) => {
+    if (alarm.name === 'fetchFeeds') await fetchAllFeeds();
+    else if (alarm.name === 'healthCheck') await performHealthCheck();
+  });
 }
 
-export { fetchAllFeeds, fetchChannelFeed, parseRSSFeed, updateChannelVideos, performHealthCheck, setupAlarms };
+export { fetchAllFeeds, fetchChannelFeed, parseRSSFeed, performHealthCheck, setupAlarms };
