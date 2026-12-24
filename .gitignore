@@ -1,0 +1,24 @@
+# Dependency directories
+node_modules/
+jspm_packages/
+
+# Production build & release outputs
+dist/
+release/
+*.zip
+*.crx
+*.pem
+
+# Environment & local config
+.env
+.env.*
+!.env.example
+
+# OS generated files & junk
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
