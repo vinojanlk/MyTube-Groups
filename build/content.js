@@ -510,22 +510,8 @@ function withTimeout(promise, ms, what) {
       }
     }
 
-    // Otherwise, auto-locate the subscription source by delegating to the background
-    // script. Content scripts cannot use chrome.tabs API, so temp-tab creation and
-    // polling must run in the background context which has full tabs API access.
-    const api = ext();
-    if (!api || !api.runtime) {
-      return { error: 'Browser runtime API unavailable.' };
-    }
-
-    try {
-      const result = await withTimeout(api.runtime.sendMessage({ type: 'mytube-auto-discover' }), 8000, 'auto-discover background');
-      diag('handleDiscoverSubscriptions: auto-discover result', { channelCount: result && result.channels ? result.channels.length : 0, error: result && result.error });
-      return result;
-    } catch (e) {
-      diag('handleDiscoverSubscriptions: auto-discover failed', { message: e && e.message });
-      return { error: 'Auto discovery failed: ' + (e && e.message ? e.message : String(e)) };
-    }
+    // Not on the subscriptions page — tell the user to open it manually.
+    return { error: "Not on YouTube's subscriptions page. Open https://www.youtube.com/feed/channels and click Sync again." };
   }
 
   // Listen for sync requests from the dashboard via runtime messaging.

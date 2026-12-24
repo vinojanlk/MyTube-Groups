@@ -597,29 +597,38 @@
         toast(this.shadow, cachedChannels.length + ' cached channels loaded');
       }
 
-      // 2. Request background auto-discovery (temp tab). Works from any YouTube page.
-      syncText.textContent = 'Starting auto-discovery…';
+      // 2. Request direct manual discovery from the active YouTube tab.
+      syncText.textContent = 'Opening YouTube subscriptions page…';
       const abort = new AbortController();
       this.state.syncAbort = abort;
 
-      let abortSent = false;
-      const abortDiscovery = () => {
-        if (abortSent) return;
-        abortSent = true;
-        try { api.runtime.sendMessage({ type: 'mytube-abort-discovery' }); } catch (e) {}
-      };
+      if (!api || !api.tabs || !api.runtime) {
+        throw new Error('Browser tabs API unavailable');
+      }
+
+      const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+      if (!tab || !tab.url) {
+        throw new Error('No active tab found.');
+      }
+
+      if (!/^https:\/\/(www\.)?youtube\.com\/feed\/channels/i.test(tab.url)) {
+        throw new Error("Open YouTube's subscriptions page first (https://www.youtube.com/feed/channels), then click Sync.");
+      }
+
+      syncText.textContent = 'Discovering subscriptions…';
+      console.log('[MyTube][workspace] doSync: sending mytube-discover-subscriptions to active tab ' + tab.id);
 
       try {
         const response = await this.withTimeout(
           new Promise((resolve, reject) => {
-            api.runtime.sendMessage({ type: 'mytube-sync-subscriptions', mode: 'full' }, (result) => {
+            api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }, (result) => {
               const err = api.runtime && api.runtime.lastError;
               if (err) reject(new Error(err.message));
               else resolve(result);
             });
           }),
           30000,
-          'auto-discovery'
+          'active-tab discovery'
         );
 
         if (abort.signal.aborted) {

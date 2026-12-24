@@ -47,10 +47,10 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `tests/packaging.test.js` — pack.py/PowerShell delegation, allowlist entries for both ZIPs, per-browser manifest background blocks, host URLs out of permissions.
 - [DONE] All 132 tests passing (M0–M3 + Phase 1 + Problem 1–3 fixes + regression-defects), 0 failed.
   - Problem 1: Duplicate Groups Sidebar — fixed in `build/content.js` (`mountingGuide` mutex, `cleanupDuplicates()`, `lastMountKey` page-key guard).
-  - Problem 2: Automatic Subscription Discovery — one-click sync from any YouTube page via temp inactive tab + user consent (`mytube-set-auto-discovery-consent`). Temp-tab creation moved from `content.js` (invalid in content scripts) to `build/background.js` (`mytube-auto-discover` handler).
+  - Problem 2: Manual Subscription Synchronization — one-click sync requires user to be on YouTube's subscriptions page (`youtube.com/feed/channels`). Sync sends `mytube-discover-subscriptions` directly to the active tab's content script. Temp-tab orchestration and `mytube-auto-discover` removed. An "Open Subscriptions Page" button helps users navigate to the right page.
   - Problem 3: Slow Synchronization — Quick Sync / Full Sync, batched writes (batch 50, delay 100ms), `syncedCache`, progress reporting, Cancel (AbortSignal). Abort signal now wired from `cancelSyncFlow()` → `mytube-abort-discovery` message → `discoveryAbortController` in `content.js`, stopping `scrollAndDiscover` mid-scroll.
   - [FIXED] Defect 1 (audit Point 4): Removed `chrome.tabs.create/get/sendMessage/remove` from `content.js` `handleDiscoverSubscriptions()`. Temp-tab creation moved to `build/background.js` where `chrome.tabs` API is valid.
-  - [FIXED] Defect 2 (audit Point 5): Abort signal from `cancelSyncFlow()` now propagates to discovery phase via `mytube-abort-discovery` runtime message → `discoveryAbortController.abort()` in `content.js`, stopping `scrollAndDiscover` mid-scroll.
+  - [FIXED] Defect 2 (audit Point 5): Abort signal from `cancelSyncFlow()` now propagates to discovery phase via `mytube-abort-discovery` runtime message → `discoveryAbortController.abort()` in `content.js`, stopping `scrollAndDiscover` mid-scroll. Automatic discovery abandoned; manual sync (active-tab `mytube-discover-subscriptions`) is the chosen final design.
 - [DONE] Packaging allowlist centralized in `scripts/pack.py`; `pack-zip.ps1` delegates to it; `build/dashboard.css` included.
 - [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (48,476 B), `release/mytube-groups-firefox.zip` (48,538 B) built and validated via `scripts/pack.py`.
 - [DONE] README.md and PROJECT_ROADMAP.md updated.
@@ -69,12 +69,12 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `tests/integration.test.mjs` — complete sync flow (discover → dedupe → upsert → preserve groups/tags/settings), discovery URL forms, element dedup.
 - [DONE] 88 tests passing (68 original + 20 Phase 1/integration), 0 failed.
 - [DONE] 12 new Firefox compatibility tests (`tests/firefox-compat.test.js`) — service_worker background, globalThis Core lookup, browser||chrome fallback, async onMessage (return true), storage adapter promise+callback, pack.py allowlist includes dashboard.css/discovery.js/sync.js/dashboard.js.
-- [LIVE UNVERIFIED] Discovery requires real YouTube subscriptions page access — not yet verified in a live browser session (per user request, no Selenium retries).
+- [LIVE UNVERIFIED] Manual sync requires real YouTube subscriptions page access — not yet verified in a live browser session (per user request, no Selenium retries).
 
 ## Milestone 4 — Native YouTube Workspace (workspace.js)
 
 - [DONE] `build/workspace.js` — Shadow DOM `MyTubeWorkspace` shell (`mode: 'closed'`) injected into YouTube's main content area. Tabs: Groups/Channels/Tags/Backup/Settings. Groups panel: tree with indent + caret + count + inline create. Channels panel: search bar, Sync button, syncbar, table (checkbox, avatar+name+handle, groups chips, status, actions with set-groups/add-to-new-group/remove-from-all/unsubscribe), select-all. Tags panel: cards with color swatch + name + channel count. Backup panel: stats + Download JSON button. Settings panel: dark/light theme toggle.
-- [DONE] `doSync` uses background-based temp-tab auto-discovery (`mytube-auto-discover` → background `handleAutoDiscover`) instead of only active-tab discovery, so sync works from any YouTube page. Cached channels displayed immediately. Typed error classification (permission/messaging/page-readiness/timeout/discovery). Cancellation propagates via `mytube-abort-discovery`.
+- [DONE] `doSync` uses direct active-tab manual discovery (`mytube-discover-subscriptions` sent to active YouTube tab's content script). Requires user to be on YouTube's subscriptions page (`youtube.com/feed/channels`). Cached channels displayed immediately. Typed error classification (permission/messaging/page-readiness/timeout/discovery). Cancellation via AbortSignal.
 - [DONE] Five channel actions complete: Add group (inline create in Groups panel), Add to new group (create+assign from channel row), Remove from all groups (channel-row action clears assignments, keeps record), Unsubscribe with confirmation (local records only), Set groups (indented checkbox tree dialog).
 - [DONE] `build/content.js` `renderTagsButton()` click handler calls `openMyTubeWorkspace?.()` — opens full-width in-YouTube manager, not the narrow popup. Duplicate guard preserved.
 - [DONE] Closing workspace removes host from DOM and clears `globalThis.__mytubeWorkspace` — restores YouTube.
@@ -112,4 +112,4 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).
 3. [DEFECT — live-browser confirmed] Duplicate Groups sidebar in Firefox — `renderGuide` now dedups `#mytube-groups-guide` containers BEFORE mounting; needs live Firefox verification.
-4. [FIXED — code side] Auto-subscription discovery now works from any YouTube page via `build/workspace.js` `doSync` → background `mytube-auto-discover`. Still awaits live browser verification.
+4. [FIXED — code side] Manual subscription sync restored: `doSync` → active-tab `mytube-discover-subscriptions` direct to content script. Requires user on YouTube's subscriptions page. Temp-tab orchestration removed.

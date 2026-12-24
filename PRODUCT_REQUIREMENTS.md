@@ -37,12 +37,12 @@
 
 ---
 
-## 3. Automatic Subscription Synchronization
+## 3. Manual Subscription Synchronization
 
-**Description:** One-click sync from any YouTube page — no manual navigation to /feed/channels required. The extension discovers subscribed channels automatically via a temporary background tab.
+**Description:** One-click sync requires the user to be on YouTube's subscriptions page (`youtube.com/feed/channels`). The extension discovers subscribed channels directly from the loaded page. No automatic navigation or temporary-tab orchestration.
 
-- **Status:** Implemented (build/workspace.js `doSync` → background `mytube-auto-discover` → temp tab → content script discovery; build/background.js `handleAutoDiscover`), Automated tests passed (tests/integration.test.mjs, tests/sync.test.mjs)
-- **Notes:** `doSync` displays cached channels immediately, then delegates discovery to the background temp-tab controller (works from any YouTube page). Typed error classification (permission/messaging/page-readiness/timeout/discovery) guides the user. Cancellation propagates to the background temp-tab via `mytube-abort-discovery`.
+- **Status:** Implemented (build/dashboard.js `syncSubscriptionsFlow` → active-tab `mytube-discover-subscriptions` → content script `handleDiscoverSubscriptions`; build/workspace.js `doSync` → same active-tab pattern), Automated tests passed (tests/integration.test.mjs, tests/sync.test.mjs)
+- **Notes:** `doSync` displays cached channels immediately, then requests discovery from the active tab only if the user is on YouTube's subscriptions page. Clear error message instructs the user to open the subscriptions page first. An "Open Subscriptions Page" shortcut button is provided in the dashboard Channels header. Typed error classification guides the user. Cancellation via AbortSignal stops discovery mid-process.
 
 ---
 

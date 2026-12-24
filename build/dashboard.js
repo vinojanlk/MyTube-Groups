@@ -786,23 +786,10 @@ async function renderSyncStatus() {
   }
 }
 
-async function setAutoDiscoveryConsent() {
-  const api = globalThis.browser || globalThis.chrome;
-  if (!api || !api.tabs || !api.runtime) return;
-  const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !tab.url || !/^https:\/\/(www\.)?youtube\.com\//i.test(tab.url)) return;
-  try {
-    await api.tabs.sendMessage(tab.id, { type: 'mytube-set-auto-discovery-consent', consent: true });
-  } catch (e) {
-    // Content script may not be ready yet; consent will be set on first sync attempt.
-  }
-}
+
 
 async function syncSubscriptionsFlow() {
   const mode = els.syncMode ? els.syncMode.value : 'full';
-
-  // Request auto-discovery consent if we're on a YouTube page.
-  await setAutoDiscoveryConsent();
 
   els.syncStatus.hidden = false;
   els.syncStatus.classList.add('syncing');
@@ -827,27 +814,36 @@ function withTimeout(promise, ms, what) {
   let total = 0;
 
   try {
-    // Route sync through the shared background controller (mytube-sync-subscriptions).
-    // This works whether the active tab is the dashboard or a YouTube page.
+    // Direct manual discovery: requires an active YouTube subscriptions tab.
     const api = globalThis.browser || globalThis.chrome;
-    if (!api || !api.runtime) {
-      throw new Error('Browser messaging API unavailable');
+    if (!api || !api.tabs || !api.runtime) {
+      throw new Error('Browser tabs API unavailable');
+    }
+
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) {
+      throw new Error('No active tab found.');
+    }
+
+    // Require the user to be on YouTube's subscriptions page.
+    if (!/^https:\/\/(www\.)?youtube\.com\/feed\/channels/i.test(tab.url)) {
+      throw new Error("Open YouTube's subscriptions page first (https://www.youtube.com/feed/channels), then click Sync.");
     }
 
     // Signal that discovery is starting.
-    els.syncStatusText.textContent = 'Requesting discovery…';
-    console.log('[MyTube][diag] syncSubscriptionsFlow: requesting shared sync controller (mode=' + mode + ')');
+    els.syncStatusText.textContent = 'Discovering subscriptions…';
+    console.log('[MyTube][diag] syncSubscriptionsFlow: sending mytube-discover-subscriptions to active tab ' + tab.id + ' (mode=' + mode + ')');
 
     const response = await withTimeout(
       new Promise((resolve, reject) => {
-        api.runtime.sendMessage({ type: 'mytube-sync-subscriptions', mode }, (result) => {
+        api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }, (result) => {
           const err = api.runtime && api.runtime.lastError;
           if (err) reject(new Error(err.message));
           else resolve(result);
         });
       }),
       10000,
-      'background sync controller'
+      'active-tab discovery'
     );
 
     if (!response || response.error) {
@@ -1519,6 +1515,21 @@ function wireEvents() {
   els.btnAddChannel.addEventListener('click', addChannelFlow);
   els.btnSyncSubscriptions.addEventListener('click', syncSubscriptionsFlow);
   if (els.btnCancelSync) els.btnCancelSync.addEventListener('click', cancelSyncFlow);
+
+  if (els.btnOpenSubscriptions) {
+    els.btnOpenSubscriptions.addEventListener('click', async () => {
+      const api = globalThis.browser || globalThis.chrome;
+      if (!api || !api.tabs) {
+        toast('Browser tabs API unavailable', 'error');
+        return;
+      }
+      try {
+        await api.tabs.create({ url: 'https://www.youtube.com/feed/channels', active: true });
+      } catch (err) {
+        toast('Could not open subscriptions page: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
+    });
+  }
 
   // Table selection and row actions
   els.channelsBody.addEventListener('change', (event) => {
