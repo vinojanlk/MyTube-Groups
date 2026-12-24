@@ -50,7 +50,11 @@ REQUIRED_FILES = [
 ]
 
 FIREFOX_BACKGROUND = {
-    "background": {"service_worker": "build/background.js", "type": "module"},
+    # Firefox MV3 uses non-persistent background pages (event pages) via
+    # `scripts`, NOT `service_worker`. Firefox does not support background
+    # service workers (tracked upstream in Firefox Bug 1573659).
+    # `type: "module"` is supported alongside `scripts` for native ES modules.
+    "background": {"scripts": ["build/background.js"], "type": "module"},
     "browser_specific_settings": {
         "gecko": {"id": "mytubegroups@vinojanlk.github.io", "strict_min_version": "109.0"}
     },

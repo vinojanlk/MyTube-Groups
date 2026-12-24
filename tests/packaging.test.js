@@ -80,20 +80,21 @@ test('Chrome manifest uses service_worker background', () => {
   assert.deepStrictEqual(js, ['build/core.js', 'build/discovery.js', 'build/content.js']);
 });
 
-test('Firefox manifest uses service_worker background + gecko id', () => {
+test('Firefox manifest uses scripts background + gecko id', () => {
   const zipPath = path.join(ROOT, 'release/mytube-groups-firefox.zip');
   const out = execSync(
     'powershell -NoProfile -Command \"& {Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[System.IO.Compression.ZipFile]::OpenRead(\'' + zipPath + '\'); $e=$z.GetEntry(\'manifest.json\'); $s=$e.Open(); $r=New-Object System.IO.StreamReader($s); $t=$r.ReadToEnd(); $r.Close(); $s.Close(); $z.Dispose(); Write-Output $t}\"',
     { cwd: ROOT, encoding: 'utf8', windowsHide: true }
   );
   const m = JSON.parse(out);
-  assert.ok(m.background.service_worker, 'Firefox MV3 needs service_worker');
+  // Firefox MV3 uses non-persistent background pages (event pages) via `scripts`,
+  // NOT `service_worker` (Firefox does not support background service workers).
+  assert.ok(m.background.scripts, 'Firefox needs background.scripts');
   assert.strictEqual(m.background.type, 'module');
-  assert.strictEqual(m.background.service_worker, 'build/background.js');
-  assert.ok(!m.background.scripts, 'Firefox MV3 must not use legacy background.scripts');
+  assert.strictEqual(m.background.scripts[0], 'build/background.js');
+  assert.ok(!m.background.service_worker, 'Firefox must not use service_worker');
   assert.ok(m.browser_specific_settings, 'Firefox needs browser_specific_settings');
   assert.strictEqual(m.browser_specific_settings.gecko.id, 'mytubegroups@vinojanlk.github.io');
-  assert.ok(m.browser_specific_settings.gecko.strict_min_version);
 });
 
 test('manifest.json keeps host URLs out of permissions', () => {

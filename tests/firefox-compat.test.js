@@ -1,6 +1,6 @@
 // tests/firefox-compat.test.js - Firefox-specific compatibility tests.
 // Verifies the extension uses Firefox-safe WebExtensions MV3 patterns:
-//   * service_worker background (not legacy scripts)
+//   * scripts background + type: module (event pages, NOT service_worker)
 //   * globalThis instead of window for cross-context lookups
 //   * browser||chrome API fallback
 //   * async runtime.onMessage with return true
@@ -43,7 +43,7 @@ test('firefox: tabs permission present for cross-tab sync messaging', () => {
   assert.ok(m.permissions.includes('tabs'));
 });
 
-test('firefox: pack.py generates service_worker background (not legacy scripts)', async () => {
+test('firefox: pack.py generates scripts background (event pages, not service_worker)', async () => {
   const { execSync } = require('child_process');
   const zipPath = path.join(ROOT, 'release/mytube-groups-firefox.zip');
   // Build firefox package first
@@ -55,12 +55,15 @@ test('firefox: pack.py generates service_worker background (not legacy scripts)'
   );
   const m = JSON.parse(out);
   assert.strictEqual(m.manifest_version, 3);
-  assert.ok(m.background.service_worker, 'Firefox MV3 needs service_worker');
+  // Firefox MV3 uses non-persistent background pages (event pages) via `scripts`,
+  // NOT `service_worker` (Firefox does not support background service workers).
+  assert.ok(m.background.scripts, 'Firefox needs background.scripts');
   assert.strictEqual(m.background.type, 'module');
-  assert.strictEqual(m.background.service_worker, 'build/background.js');
-  assert.ok(!m.background.scripts, 'Firefox MV3 must not use legacy background.scripts');
+  assert.strictEqual(m.background.scripts[0], 'build/background.js');
+  assert.ok(!m.background.service_worker, 'Firefox must not use service_worker');
   assert.ok(m.browser_specific_settings, 'Firefox needs browser_specific_settings');
   assert.strictEqual(m.browser_specific_settings.gecko.id, 'mytubegroups@vinojanlk.github.io');
+  assert.ok(m.browser_specific_settings.gecko.strict_min_version);
 });
 
 test('firefox: content.js uses globalThis (not window) for MyTubeCore lookup', () => {
