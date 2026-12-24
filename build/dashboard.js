@@ -1,282 +1,1444 @@
-    import { initStorage, getAllGroups, createGroup, renameGroup, deleteGroup, addChannelToGroup, removeChannelFromGroup } from './storage.js';
-    import { getAllChannels, addChannel, updateChannelWatched, getChannelWatchedVideos, getAllTags, createTag, addChannelToTag, removeChannelFromTag } from './storage.js';
-    import { getAllPlaylists, addPlaylist, removePlaylist } from './storage.js';
-    import { getSettings, updateSettings } from './storage.js';
-    import { exportData, importData } from './storage.js';
+// dashboard.js - MyTube Groups management dashboard.
+// Original implementation. Consumes only Core (pure logic) and storage.js.
+// All state is read from local extension storage; nothing is uploaded.
 
-    // DOM Elements
-    const groupTree = document.getElementById('groupTree');
-    const emptyGroups = document.getElementById('emptyGroups');
-    const btnAddGroup = document.getElementById('btnAddGroup');
-    const channelsTableBody = document.getElementById('channelsTableBody');
-    const channelSearch = document.getElementById('channelSearch');
-    const tagsFilter = document.getElementById('tagsFilter');
-    const btnExport = document.getElementById('btnExport');
-    const btnImport = document.getElementById('btnImport');
-    const toggleHideWatched = document.getElementById('toggleHideWatched');
-    const toggleHideWatchedLabel = document.getElementById('toggleHideWatchedLabel');
-    const toggleDarkMode = document.getElementById('toggleDarkMode');
-    const toggleDarkModeLabel = document.getElementById('toggleDarkModeLabel');
-    let activeTagFilter = null;
+import {
+  initStorage, loadData, mutate,
+  createGroup, renameGroup, deleteGroup, moveGroup,
+  setChannelGroups, upsertChannel,
+  createTag, renameTag, deleteTag, updateSettings,
+  exportData, importData,
+  bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag
+} from './storage.js';
 
-    groupTree.addEventListener('click', async (event) => {
-      const button = event.target.closest('.group-action-btn[data-action]');
-      if (!button) return;
+const Core = globalThis.MyTubeCore;
 
-      if (button.dataset.action === 'rename') {
-        await renameGroupPrompt(button.dataset.groupId);
-      } else if (button.dataset.action === 'delete') {
-        await deleteGroupConfirm(button.dataset.groupId);
+if (!Core) {
+  // core.js is loaded as a classic script before this module; fail loudly if not.
+  throw new Error('MyTubeCore is unavailable - build/core.js must load before dashboard.js');
+}
+
+/* ---------------------------------------------------------------- state */
+
+const state = {
+  data: null,
+  view: 'groups',
+  selectedGroupId: null,
+  expanded: new Set(),
+  selection: new Set(),
+  query: '',
+  filterGroup: '',
+  filterTag: '',
+  sort: 'name',
+  pendingImport: null
+};
+
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  app: $('app'),
+  search: $('globalSearch'),
+  statGroups: $('statGroups'),
+  statChannels: $('statChannels'),
+  statTags: $('statTags'),
+  btnCollapse: $('btnCollapse'),
+  btnExpand: $('btnExpand'),
+  btnTheme: $('btnTheme'),
+  themeLabel: $('themeLabel'),
+  navItems: [].slice.call(document.querySelectorAll('.nav-item[data-view]')),
+
+  tree: $('groupTree'),
+  treeHint: $('groupTreeHint'),
+  groupEmpty: $('groupEmpty'),
+  btnNewGroup: $('btnNewGroup'),
+
+  paneEmpty: $('groupPaneEmpty'),
+  paneBody: $('groupPaneBody'),
+  paneCrumb: $('groupPaneCrumb'),
+  paneTitle: $('groupPaneTitle'),
+  paneMeta: $('groupPaneMeta'),
+  paneChannels: $('groupPaneChannels'),
+  paneNoChannels: $('groupPaneNoChannels'),
+  btnGroupRename: $('btnGroupRename'),
+  btnGroupSub: $('btnGroupSub'),
+  btnGroupDelete: $('btnGroupDelete'),
+  btnGroupAddChannels: $('btnGroupAddChannels'),
+
+  filterGroup: $('filterGroup'),
+  filterTag: $('filterTag'),
+  sortChannels: $('sortChannels'),
+  btnClearFilters: $('btnClearFilters'),
+  btnAddChannel: $('btnAddChannel'),
+
+  bulkBar: $('bulkBar'),
+  bulkCount: $('bulkCount'),
+  bulkGroupSelect: $('bulkGroupSelect'),
+  bulkTagSelect: $('bulkTagSelect'),
+  btnBulkAddGroup: $('btnBulkAddGroup'),
+  btnBulkRemoveGroup: $('btnBulkRemoveGroup'),
+  btnBulkAddTag: $('btnBulkAddTag'),
+  btnBulkClear: $('btnBulkClear'),
+
+  chkAll: $('chkAll'),
+  channelsBody: $('channelsBody'),
+  channelsEmpty: $('channelsEmpty'),
+
+  tagList: $('tagList'),
+  tagsEmpty: $('tagsEmpty'),
+  btnNewTag: $('btnNewTag'),
+
+  btnExport: $('btnExport'),
+  fileDrop: $('fileDrop'),
+  importFile: $('importFile'),
+  importPanel: $('importPanel'),
+  importFileName: $('importFileName'),
+  importCounts: $('importCounts'),
+  importError: $('importError'),
+  btnApplyImport: $('btnApplyImport'),
+  btnCancelImport: $('btnCancelImport'),
+  backupGroups: $('backupGroups'),
+  backupChannels: $('backupChannels'),
+  backupTags: $('backupTags'),
+
+  dialogHost: $('dialogHost'),
+  toastHost: $('toastHost')
+};
+
+/* --------------------------------------------------------------- helpers */
+
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+}
+
+const sortByName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''));
+
+// Resolve a group plus its ancestor chain (root first) for breadcrumbs.
+function groupChain(groups, groupId) {
+  const chain = [];
+  const seen = new Set();
+  let cur = groups[groupId];
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    chain.unshift(cur);
+    cur = cur.parentId ? groups[cur.parentId] : null;
+  }
+  return chain;
+}
+
+function safeColor(color) {
+  return /^#[0-9a-f]{3,8}$/i.test(String(color || '')) ? color : '#845EC2';
+}
+
+function avatarMarkup(channel, size) {
+  const cls = size === 'sm' ? 'avatar sm' : 'avatar';
+  const initial = esc(String(channel.title || channel.id || '?').trim().charAt(0).toUpperCase() || '?');
+  const icon = String(channel.icon || '');
+  const isImage = /^https:\/\//i.test(icon);
+  return '<span class="' + cls + '">' +
+    (isImage ? '<img src="' + esc(icon) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : initial) +
+    '</span>';
+}
+
+function currentList() {
+  return Core.filterChannels(state.data.channels, {
+    query: state.query,
+    groupId: state.filterGroup || null,
+    tagId: state.filterTag || null,
+    sort: state.sort
+  });
+}
+
+/* ---------------------------------------------------------------- toast */
+
+function toast(message, kind) {
+  const node = document.createElement('div');
+  node.className = 'toast' + (kind === 'error' ? ' error' : '');
+  node.textContent = message;
+  els.toastHost.appendChild(node);
+  setTimeout(() => {
+    node.classList.add('out');
+    setTimeout(() => node.remove(), 220);
+  }, 2600);
+}
+
+/* -------------------------------------------------------------- dialogs */
+
+// Promise-based modal dialog. Replaces window.prompt / window.confirm.
+function openDialog(opts) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'modal' + (opts.wide ? ' wide' : '');
+
+  const head = document.createElement('div');
+  head.className = 'modal-head';
+  const heading = document.createElement('h2');
+  heading.textContent = opts.title;
+  head.appendChild(heading);
+  if (opts.description) {
+    const desc = document.createElement('p');
+    desc.className = 'modal-desc';
+    desc.textContent = opts.description;
+    head.appendChild(desc);
+  }
+  dlg.appendChild(head);
+
+  const body = document.createElement('div');
+  body.className = 'modal-body';
+  dlg.appendChild(body);
+
+  const inputs = {};
+  for (const field of opts.fields || []) {
+    const wrap = document.createElement('label');
+    wrap.className = 'modal-field';
+    const label = document.createElement('span');
+    label.textContent = field.label;
+    wrap.appendChild(label);
+
+    let input;
+    if (field.type === 'select') {
+      input = document.createElement('select');
+      for (const opt of field.options || []) {
+        const o = document.createElement('option');
+        o.value = opt.value;
+        o.textContent = opt.label;
+        input.appendChild(o);
       }
-    });
+      input.value = field.value == null ? '' : field.value;
+    } else if (field.type === 'color') {
+      input = document.createElement('input');
+      input.type = 'color';
+      input.value = safeColor(field.value);
+    } else {
+      input = document.createElement('input');
+      input.type = field.type === 'url' ? 'url' : 'text';
+      input.value = field.value || '';
+      if (field.placeholder) input.placeholder = field.placeholder;
+    }
+    input.name = field.name;
+    wrap.appendChild(input);
+    body.appendChild(wrap);
+    inputs[field.name] = input;
+  }
 
-    tagsFilter.addEventListener('click', (event) => {
-      const chip = event.target.closest('.tag-filter-chip[data-tag-id]');
-      if (chip) filterChannelsByTag(chip.dataset.tagId);
-    });
+  if (opts.renderBody) opts.renderBody(body, inputs);
 
-    // Initialize
-    await initStorage();
-    await renderGroups();
-    await renderChannels();
-    await renderTagsFilter();
-    await renderPlaylists();
-    await renderSettings();
+  const error = document.createElement('p');
+  error.className = 'modal-error';
+  error.hidden = true;
+  body.appendChild(error);
 
-    // --- Groups ---
-    btnAddGroup.addEventListener('click', async () => {
-      const name = prompt('Enter group name:');
-      if (name && name.trim()) {
-        const groupId = await createGroup(name.trim());
-        await renderGroups();
-      }
-    });
+  const foot = document.createElement('div');
+  foot.className = 'modal-foot';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn ghost';
+  cancel.textContent = opts.cancelLabel || 'Cancel';
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.className = 'btn ' + (opts.danger ? 'danger-text' : 'primary');
+  ok.textContent = opts.confirmLabel || 'Save';
+  foot.appendChild(cancel);
+  foot.appendChild(ok);
+  dlg.appendChild(foot);
 
-    async function renderGroups() {
-      const groups = await getAllGroups();
-      const allChannels = await getAllChannels();
-      const allTags = await getAllTags();
+  els.dialogHost.appendChild(dlg);
 
-      if (Object.keys(groups).length === 0) {
-        groupTree.innerHTML = '';
-        emptyGroups.style.display = 'block';
-        return;
-      }
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      if (dlg.open) dlg.close();
+      dlg.remove();
+      resolve(value);
+    };
 
-      emptyGroups.style.display = 'none';
+    cancel.addEventListener('click', () => done(null));
+    dlg.addEventListener('cancel', (event) => { event.preventDefault(); done(null); });
+    dlg.addEventListener('close', () => { if (!settled) { settled = true; resolve(null); } });
 
-      // Build nested group structure
-      const groupIds = Object.keys(groups);
+    ok.addEventListener('click', () => {
+      const values = {};
+      for (const name of Object.keys(inputs)) values[name] = inputs[name].value;
 
-      // Render each group with its channels
-      let html = '';
-      for (const groupId of groupIds) {
-        const group = groups[groupId];
-        const groupChannels = group.channels?.filter(cid => allChannels[cid]) || [];
-
-        html += `
-          <div class="group-item" data-group-id="${groupId}">
-            <span class="group-item-name">${escapeHtml(group.name)}</span>
-            <div class="group-item-actions">
-              <button class="group-action-btn" data-action="rename" data-group-id="${groupId}" title="Rename">✎</button>
-              <button class="group-action-btn" data-action="delete" data-group-id="${groupId}" title="Delete">×</button>
-            </div>
-          </div>`;
-
-        // Add channels in this group
-        for (const channelId of groupChannels) {
-          const channel = allChannels[channelId];
-          if (!channel) continue;
-
-          const tags = channel.tags || [];
-          const tagTags = tags
-            .filter(tid => allTags[tid])
-            .map(tid => `<span class="channel-tag ${allTags[tid].color.startsWith('#') ? 'active' : ''}" style="background: ${allTags[tid].color}; color: white">${escapeHtml(allTags[tid].name)}</span>`)
-            .join(' ') || '';
-
-          html += `
-            <div class="group-add-channel" title="Add channel to group">
-              <span>${escapeHtml(channel.title)}</span>
-              <span class="tags">${tagTags}</span>
-            </div>`;
+      let problem = null;
+      for (const field of opts.fields || []) {
+        if (field.required && !String(values[field.name] || '').trim()) {
+          problem = field.label + ' is required';
+          break;
         }
       }
+      if (!problem && opts.collect) problem = opts.collect(values);
 
-      groupTree.innerHTML = html;
-    }
-
-    // Rename group prompt
-    async function renameGroupPrompt(groupId) {
-      const newName = prompt('Rename group:', (await getAllGroups())[groupId]?.name || '');
-      if (newName && newName.trim()) {
-        await renameGroup(groupId, newName.trim());
-        await renderGroups();
-      }
-    }
-
-    // Delete group confirm
-    async function deleteGroupConfirm(groupId) {
-      if (confirm('Are you sure you want to delete this group? Channels will be removed from this group but not deleted.')) {
-        await deleteGroup(groupId);
-        await renderGroups();
-      }
-    }
-
-    // --- Channels ---
-    async function renderChannels() {
-      const channels = await getAllChannels();
-      const groups = await getAllGroups();
-      const tags = await getAllTags();
-
-      if (Object.keys(channels).length === 0) {
-        channelsTableBody.innerHTML = '<tr><td colspan="4" style="padding: 20px; text-align: center; color: var(--yt-text-secondary);">No channels added yet. Add channels from the Groups tab.</td></tr>';
+      if (problem) {
+        error.textContent = problem;
+        error.hidden = false;
         return;
       }
+      done(values);
+    });
 
-      let html = '';
-      for (const [channelId, channel] of Object.entries(channels)) {
-        const groupIds = channel.groups || [];
-        const channelTagIds = Object.entries(tags)
-          .filter(([, tag]) => (tag.channelIds || []).includes(channelId))
-          .map(([tagId]) => tagId);
-        const channelGroups = groupIds
-          .filter(gid => groups[gid])
-          .map(gid => `<span style="background: #673ab7; color: white; padding: 2px 6px; border-radius: 10px; font-size: 10px; margin: 2px;">${escapeHtml(groups[gid].name)}</span>`)
-          .join(' ') || '';
+    dlg.showModal();
+    const first = body.querySelector('input:not([type="checkbox"]), select');
+    if (first) { first.focus(); if (first.select) first.select(); }
+    else ok.focus();
+  });
+}
 
-        const watchedCount = channel.watched?.size || 0;
-        const statusClass = watchedCount > 0 ? 'badge-muted' : 'badge-active';
-        const statusText = watchedCount > 0 ? `${watchedCount} watched` : 'Active';
+function confirmDialog(title, description, confirmLabel) {
+  return openDialog({ title, description, confirmLabel: confirmLabel || 'Confirm', danger: true })
+    .then((value) => value !== null);
+}
 
-        html += `
-          <tr data-channel-id="${channelId}" data-tag-ids="${channelTagIds.join(' ')}">
-            <td class="channel-row">
-              <div class="channel-icon">${channel.icon ? escapeHtml(channel.icon.substring(0,1)) : 'Y'}</div>
-              <div class="channel-name">${escapeHtml(channel.title)}</div>
-              <div class="channel-url">${channel.url || 'No URL'}...</div>
-              <div class="channel-tags">${channelTagsHtml(channel, tags)}</div>
-            </td>
-            <td class="channel-url">${channel.url || ''}</td>
-            <td class="channel-tags">${channelGroups}</td>
-            <td><span class="status-badge ${statusClass}">${statusText}</span></td>
-          </tr>`;
+/* --------------------------------------------------------------- render */
+
+function renderAll() {
+  renderStats();
+  renderTree();
+  renderPane();
+  renderChannels();
+  renderTags();
+  renderBackupStats();
+  renderFilterOptions();
+}
+
+function renderStats() {
+  const groups = state.data.groups;
+  const channels = state.data.channels;
+  const tags = state.data.tags;
+  els.statGroups.textContent = Object.keys(groups).length;
+  els.statChannels.textContent = Object.keys(channels).length;
+  els.statTags.textContent = Object.keys(tags).length;
+}
+
+function buildTreeRows(roots, groups, depth, out) {
+  for (const node of roots) {
+    const group = groups[node.id];
+    if (!group) continue;
+    const hasChildren = Boolean(node.children && node.children.length);
+    out.push({ group, depth, hasChildren });
+    if (hasChildren && state.expanded.has(node.id)) {
+      buildTreeRows(node.children, groups, depth + 1, out);
+    }
+  }
+  return out;
+}
+
+function renderTree() {
+  const groups = state.data.groups;
+  const total = Object.keys(groups).length;
+
+  els.groupEmpty.hidden = total > 0;
+  els.treeHint.textContent = total ? total + (total === 1 ? ' group' : ' groups') : '';
+
+  const rows = buildTreeRows(Core.buildGroupTree(groups), groups, 0, [])
+    .filter((row) => !state.query || row.group.name.toLowerCase().includes(state.query));
+
+  els.tree.textContent = '';
+  const frag = document.createDocumentFragment();
+
+  for (const row of rows) {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'treeitem');
+
+    const line = document.createElement('div');
+    line.className = 'tree-row' + (state.selectedGroupId === row.group.id ? ' selected' : '');
+    line.style.paddingLeft = (6 + row.depth * 16) + 'px';
+    line.draggable = true;
+    line.dataset.groupId = row.group.id;
+
+    const expanded = state.expanded.has(row.group.id);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'tree-toggle' + (row.hasChildren ? (expanded ? ' open' : '') : ' leaf');
+    toggle.dataset.toggle = row.group.id;
+    toggle.setAttribute('aria-label', expanded ? 'Collapse group' : 'Expand group');
+    toggle.innerHTML = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
+    const name = document.createElement('span');
+    name.className = 'tree-name';
+    name.textContent = row.group.name;
+
+    const count = document.createElement('span');
+    count.className = 'tree-count';
+    count.textContent = String((row.group.channels || []).length);
+
+    const actions = document.createElement('span');
+    actions.className = 'tree-actions';
+    actions.innerHTML =
+      '<button type="button" class="icon-btn subtle" data-act="add-sub" data-id="' + esc(row.group.id) + '" title="Add subgroup" aria-label="Add subgroup">' +
+        '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' +
+      '<button type="button" class="icon-btn subtle" data-act="rename" data-id="' + esc(row.group.id) + '" title="Rename group" aria-label="Rename group">' +
+        '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16z"/></svg></button>' +
+      '<button type="button" class="icon-btn subtle" data-act="delete" data-id="' + esc(row.group.id) + '" title="Delete group" aria-label="Delete group">' +
+        '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>';
+
+    line.appendChild(toggle);
+    line.appendChild(name);
+    line.appendChild(count);
+    line.appendChild(actions);
+    li.appendChild(line);
+    frag.appendChild(li);
+  }
+
+  els.tree.appendChild(frag);
+
+  if (total > 0) {
+    const drop = document.createElement('div');
+    drop.className = 'root-drop';
+    drop.textContent = 'Drop here to move a group to the top level';
+    els.tree.appendChild(drop);
+  }
+}
+
+function renderPane() {
+  const groups = state.data.groups;
+  const group = state.selectedGroupId ? groups[state.selectedGroupId] : null;
+
+  if (!group) {
+    els.paneEmpty.hidden = false;
+    els.paneBody.hidden = true;
+    return;
+  }
+
+  els.paneEmpty.hidden = true;
+  els.paneBody.hidden = false;
+
+  const chain = groupChain(groups, group.id);
+  els.paneCrumb.textContent = chain.slice(0, -1).map((g) => g.name).join(' / ');
+  els.paneTitle.textContent = group.name;
+
+  const subgroupCount = Object.values(groups).filter((g) => g.parentId === group.id).length;
+  const channelCount = (group.channels || []).length;
+  els.paneMeta.textContent = channelCount + (channelCount === 1 ? ' channel' : ' channels') +
+    ' - ' + subgroupCount + (subgroupCount === 1 ? ' subgroup' : ' subgroups');
+
+  els.paneChannels.textContent = '';
+  const list = (group.channels || []).map((id) => state.data.channels[id]).filter(Boolean);
+  els.paneNoChannels.hidden = list.length > 0;
+
+  if (!list.length) return;
+
+  const frag = document.createDocumentFragment();
+  for (const channel of list) {
+    const li = document.createElement('li');
+    li.className = 'channel-row-item is-hover-row';
+    li.innerHTML = avatarMarkup(channel) +
+      '<div class="channel-main">' +
+        '<a class="channel-title" href="' + esc(channel.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(channel.title) + '</a>' +
+        '<span class="channel-sub">' + esc(channel.handle || channel.id) + '</span>' +
+      '</div>' +
+      '<button type="button" class="icon-btn subtle" data-act="remove-from-group" data-id="' + esc(channel.id) + '" title="Remove from this group" aria-label="Remove from this group">' +
+        '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M6 12h12"/></svg></button>';
+    frag.appendChild(li);
+  }
+  els.paneChannels.appendChild(frag);
+}
+
+function chipForGroup(group) {
+  return '<span class="chip group-chip">' + esc(group.name) + '</span>';
+}
+
+function chipForTag(tag) {
+  return '<span class="chip"><span class="dot" style="background:' + safeColor(tag.color) + '"></span>' + esc(tag.name) + '</span>';
+}
+
+function renderChannels() {
+  const groups = state.data.groups;
+  const tags = state.data.tags;
+  const totalChannels = Object.keys(state.data.channels).length;
+  const list = currentList();
+
+  // Forget selections that are no longer visible.
+  const visible = new Set(list.map((c) => c.id));
+  for (const id of [...state.selection]) if (!visible.has(id)) state.selection.delete(id);
+
+  if (totalChannels === 0) {
+    els.channelsEmpty.hidden = false;
+    els.channelsEmpty.querySelector('.empty-title').textContent = 'No channels yet';
+  } else if (list.length === 0) {
+    els.channelsEmpty.hidden = false;
+    els.channelsEmpty.querySelector('.empty-title').textContent = 'No channels match these filters';
+  } else {
+    els.channelsEmpty.hidden = true;
+  }
+
+  els.channelsBody.textContent = '';
+  const frag = document.createDocumentFragment();
+
+  for (const channel of list) {
+    const tr = document.createElement('tr');
+    if (state.selection.has(channel.id)) tr.classList.add('selected');
+
+    const groupIds = channel.groups || [];
+    const tagIds = channel.tags || [];
+
+    const groupChips = groupIds.map((id) => groups[id]).filter(Boolean).slice(0, 3).map(chipForGroup).join('');
+    const extraGroups = groupIds.length - Math.min(3, groupIds.filter((id) => groups[id]).length);
+    const tagChips = tagIds.map((id) => tags[id]).filter(Boolean).slice(0, 3).map(chipForTag).join('');
+    const extraTags = tagIds.length - Math.min(3, tagIds.filter((id) => tags[id]).length);
+    const watched = (channel.watched || []).length;
+
+    tr.innerHTML =
+      '<td class="col-check"><input type="checkbox" data-check="' + esc(channel.id) + '"' +
+        (state.selection.has(channel.id) ? ' checked' : '') +
+        ' aria-label="Select ' + esc(channel.title) + '"></td>' +
+      '<td><div class="cell-channel">' + avatarMarkup(channel) +
+        '<div class="channel-main">' +
+          '<a class="channel-title" href="' + esc(channel.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(channel.title) + '</a>' +
+          '<span class="channel-sub">' + esc(channel.handle || channel.id) + '</span>' +
+        '</div></div></td>' +
+      '<td><div class="chips">' + (groupChips || '<span class="chip-none">None</span>') +
+        (extraGroups > 0 ? '<span class="chip more">+' + extraGroups + '</span>' : '') + '</div></td>' +
+      '<td><div class="chips">' + (tagChips || '<span class="chip-none">None</span>') +
+        (extraTags > 0 ? '<span class="chip more">+' + extraTags + '</span>' : '') + '</div></td>' +
+      '<td class="col-status"><span class="status' + (watched ? ' watched' : '') + '"><span class="dot"></span>' +
+        (watched ? watched + ' watched' : 'Active') + '</span></td>' +
+      '<td class="col-actions"><button type="button" class="icon-btn subtle" data-act="edit-channel" data-id="' + esc(channel.id) + '" title="Manage groups" aria-label="Manage groups for ' + esc(channel.title) + '">' +
+        '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button></td>';
+
+    frag.appendChild(tr);
+  }
+
+  els.channelsBody.appendChild(frag);
+
+  els.chkAll.checked = list.length > 0 && list.every((c) => state.selection.has(c.id));
+  els.chkAll.indeterminate = state.selection.size > 0 && !els.chkAll.checked;
+
+  renderBulkBar();
+}
+
+function renderBulkBar() {
+  const n = state.selection.size;
+  els.bulkBar.hidden = n === 0;
+  els.bulkCount.textContent = n + (n === 1 ? ' channel selected' : ' channels selected');
+  els.btnBulkAddGroup.disabled = n === 0;
+  els.btnBulkRemoveGroup.disabled = n === 0;
+  els.btnBulkAddTag.disabled = n === 0;
+}
+
+function renderTags() {
+  const channels = state.data.channels;
+  const tags = Object.values(state.data.tags).sort(sortByName);
+
+  els.tagsEmpty.hidden = tags.length > 0;
+  els.tagList.textContent = '';
+
+  const frag = document.createDocumentFragment();
+
+  for (const tag of tags) {
+    const ids = (tag.channelIds || []).filter((id) => channels[id]);
+    const card = document.createElement('div');
+    card.className = 'tag-card';
+
+    const preview = ids.slice(0, 4).map((id) => {
+      const channel = channels[id];
+      return '<li class="channel-row-item is-hover-row">' + avatarMarkup(channel, 'sm') +
+        '<div class="channel-main"><span class="channel-sub" style="color:var(--text);font-size:12px">' + esc(channel.title) + '</span></div>' +
+        '<button type="button" class="icon-btn subtle" data-act="untag" data-tag="' + esc(tag.id) + '" data-id="' + esc(id) + '" title="Remove tag" aria-label="Remove tag from ' + esc(channel.title) + '">' +
+          '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M6 12h12"/></svg></button></li>';
+    }).join('');
+
+    card.innerHTML =
+      '<div class="tag-card-head">' +
+        '<span class="tag-swatch" style="background:' + safeColor(tag.color) + '"></span>' +
+        '<span class="tag-name">' + esc(tag.name) + '</span>' +
+        '<span class="tag-meta">' + ids.length + (ids.length === 1 ? ' channel' : ' channels') + '</span>' +
+      '</div>' +
+      (preview
+        ? '<ul class="tag-channels channel-list">' + preview + '</ul>'
+        : '<p class="tag-meta">No channels tagged yet.</p>') +
+      '<div class="tag-actions">' +
+        '<button type="button" class="btn small ghost" data-act="assign-tag" data-tag="' + esc(tag.id) + '">Assign channels</button>' +
+        '<button type="button" class="btn small ghost" data-act="rename-tag" data-tag="' + esc(tag.id) + '">Edit</button>' +
+        '<button type="button" class="btn small ghost danger-text" data-act="delete-tag" data-tag="' + esc(tag.id) + '">Delete</button>' +
+      '</div>';
+
+    frag.appendChild(card);
+  }
+
+  els.tagList.appendChild(frag);
+}
+
+function renderBackupStats() {
+  els.backupGroups.textContent = Object.keys(state.data.groups).length;
+  els.backupChannels.textContent = Object.keys(state.data.channels).length;
+  els.backupTags.textContent = Object.keys(state.data.tags).length;
+}
+
+function renderFilterOptions() {
+  const flat = Core.flattenTree(Core.buildGroupTree(state.data.groups));
+
+  const groupOptions = flat.map((row) => ({
+    value: row.id,
+    label: '\u00A0\u00A0'.repeat(row.depth) + row.name
+  }));
+
+  const tagOptions = Object.values(state.data.tags).sort(sortByName)
+    .map((tag) => ({ value: tag.id, label: tag.name }));
+
+  const fill = (select, items, noneLabel, keep) => {
+    const previous = keep ? select.value : '';
+    select.textContent = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = noneLabel;
+    select.appendChild(none);
+    for (const item of items) {
+      const option = document.createElement('option');
+      option.value = item.value;
+      option.textContent = item.label;
+      select.appendChild(option);
+    }
+    if (previous && items.some((item) => item.value === previous)) select.value = previous;
+  };
+
+  fill(els.filterGroup, groupOptions, 'All groups', true);
+  els.filterGroup.value = state.filterGroup;
+
+  fill(els.filterTag, tagOptions, 'All tags', true);
+  els.filterTag.value = state.filterTag;
+
+  fill(els.bulkGroupSelect, groupOptions, 'Choose group', true);
+  fill(els.bulkTagSelect, tagOptions, 'Choose tag', true);
+}
+
+/* ----------------------------------------------------------------- view */
+
+function setView(view) {
+  state.view = view;
+  for (const section of document.querySelectorAll('.view')) {
+    section.hidden = section.dataset.view !== view;
+  }
+  for (const item of els.navItems) {
+    if (item.dataset.view === view) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+}
+
+/* --------------------------------------------------------------- reload */
+
+async function reload() {
+  state.data = await loadData();
+  for (const id of [...state.expanded]) if (!state.data.groups[id]) state.expanded.delete(id);
+  if (state.selectedGroupId && !state.data.groups[state.selectedGroupId]) state.selectedGroupId = null;
+  for (const id of [...state.selection]) if (!state.data.channels[id]) state.selection.delete(id);
+  renderAll();
+}
+
+/* -------------------------------------------------------------- groups */
+
+async function createGroupFlow(parentId) {
+  const parent = parentId ? state.data.groups[parentId] : null;
+  const result = await openDialog({
+    title: parent ? 'New subgroup' : 'New group',
+    description: parent ? 'Created inside "' + parent.name + '".' : 'Groups can be nested as deep as you like.',
+    fields: [{ name: 'name', label: 'Group name', required: true }],
+    confirmLabel: 'Create'
+  });
+  if (!result) return;
+
+  try {
+    const id = await createGroup(result.name.trim(), parentId || null);
+    if (parentId) state.expanded.add(parentId);
+    if (id) {
+      state.selectedGroupId = id;
+      state.expanded.add(id);
+    }
+    await reload();
+    toast('Group created');
+  } catch (err) {
+    toast(err.message || 'Could not create group', 'error');
+  }
+}
+
+async function renameGroupFlow(groupId) {
+  const group = state.data.groups[groupId];
+  if (!group) return;
+  const result = await openDialog({
+    title: 'Rename group',
+    fields: [{ name: 'name', label: 'Group name', value: group.name, required: true }],
+    confirmLabel: 'Rename'
+  });
+  if (!result) return;
+
+  try {
+    await renameGroup(groupId, result.name.trim());
+    await reload();
+    toast('Group renamed');
+  } catch (err) {
+    toast(err.message || 'Could not rename group', 'error');
+  }
+}
+
+async function deleteGroupFlow(groupId) {
+  const group = state.data.groups[groupId];
+  if (!group) return;
+
+  const descendants = Core.getDescendantIds(state.data.groups, groupId);
+  const detail = descendants.length
+    ? 'This also deletes ' + descendants.length + ' nested subgroup' + (descendants.length === 1 ? '' : 's') + '.'
+    : 'No nested subgroups.';
+
+  const ok = await confirmDialog(
+    'Delete "' + group.name + '"?',
+    detail + ' Channels are not deleted, only unassigned from the group.',
+    'Delete group'
+  );
+  if (!ok) return;
+
+  try {
+    await deleteGroup(groupId);
+    if (!state.selectedGroupId || state.selectedGroupId === groupId || descendants.includes(state.selectedGroupId)) {
+      state.selectedGroupId = group.parentId || null;
+    }
+    await reload();
+    toast('Group deleted');
+  } catch (err) {
+    toast(err.message || 'Could not delete group', 'error');
+  }
+}
+
+async function moveGroupFlow(groupId, newParentId) {
+  if (groupId === newParentId) return;
+  if (newParentId && Core.getDescendantIds(state.data.groups, groupId).includes(newParentId)) {
+    toast('A group cannot be moved inside its own subgroup', 'error');
+    return;
+  }
+  try {
+    await moveGroup(groupId, newParentId || null);
+    if (newParentId) state.expanded.add(newParentId);
+    await reload();
+    toast(newParentId ? 'Group moved' : 'Moved to top level');
+  } catch (err) {
+    toast(err.message || 'Could not move group', 'error');
+  }
+}
+
+/* ------------------------------------------------------------ channels */
+
+async function addChannelFlow() {
+  const result = await openDialog({
+    title: 'Add channel',
+    description: 'Paste a YouTube channel URL. The channel record is stored locally in this browser.',
+    fields: [{
+      name: 'url',
+      label: 'Channel URL or handle',
+      type: 'url',
+      placeholder: 'https://www.youtube.com/@handle',
+      required: true
+    }],
+    confirmLabel: 'Add',
+    collect(values) {
+      return Core.extractChannelFromUrl(values.url.trim())
+        ? null
+        : 'That does not look like a YouTube channel URL';
+    }
+  });
+  if (!result) return;
+
+  const info = Core.extractChannelFromUrl(result.url.trim());
+  if (!info) { toast('Could not read that channel URL', 'error'); return; }
+
+  try {
+    await upsertChannel({
+      id: info.id,
+      title: info.handle || info.id,
+      url: info.url || result.url.trim(),
+      handle: info.handle || '',
+      icon: '',
+      lastFetched: Date.now()
+    });
+    if (state.filterGroup) await bulkAddToGroup([info.id], state.filterGroup);
+    await reload();
+    toast('Channel added');
+  } catch (err) {
+    toast(err.message || 'Could not add channel', 'error');
+  }
+}
+
+// Replace a channel's group membership via checkboxes (no prompt).
+async function manageChannelFlow(channelId) {
+  const channel = state.data.channels[channelId];
+  if (!channel) return;
+
+  const rows = Core.flattenTree(Core.buildGroupTree(state.data.groups));
+  const picked = new Set(channel.groups || []);
+
+  const result = await openDialog({
+    title: 'Groups for ' + channel.title,
+    description: rows.length ? 'Tick every group this channel belongs to.' : 'Create a group first.',
+    wide: true,
+    confirmLabel: 'Save',
+    renderBody(body) {
+      body.appendChild(buildPickList(rows, picked));
+    }
+  });
+  if (!result) return;
+
+  try {
+    await setChannelGroups(channelId, [...picked]);
+    await reload();
+    toast('Groups updated');
+  } catch (err) {
+    toast(err.message || 'Could not update groups', 'error');
+  }
+}
+
+// Shared indented checkbox list used by every multi-select dialogs.
+function buildPickList(rows, picked, onToggle) {
+  const wrap = document.createElement('div');
+  wrap.className = 'pick-list';
+
+  for (const row of rows) {
+    const label = document.createElement('label');
+    label.className = 'pick-row';
+    label.style.paddingLeft = (6 + row.depth * 16) + 'px';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = row.id;
+    cb.checked = picked.has(row.id);
+    cb.addEventListener('change', () => {
+      if (cb.checked) picked.add(row.id); else picked.delete(row.id);
+      if (onToggle) onToggle(row.id, cb.checked);
+    });
+
+    const span = document.createElement('span');
+    span.textContent = row.label || row.name;
+
+    label.appendChild(cb);
+    label.appendChild(span);
+    wrap.appendChild(label);
+  }
+
+  return wrap;
+}
+
+async function addChannelsToGroupFlow() {
+  const groupId = state.selectedGroupId;
+  const group = groupId ? state.data.groups[groupId] : null;
+  if (!group) return;
+
+  const channels = Object.values(state.data.channels).sort(sortByName);
+  const already = new Set(group.channels || []);
+  const picked = new Set();
+
+  const result = await openDialog({
+    title: 'Add channels to "' + group.name + '"',
+    description: channels.length
+      ? 'Tick the channels to place in this group. Channels already in the group are locked.'
+      : 'No channels are stored yet. Add one from the Channels tab first.',
+    wide: true,
+    confirmLabel: 'Add',
+    renderBody(body) {
+      const wrap = document.createElement('div');
+      wrap.className = 'pick-list';
+
+      for (const channel of channels) {
+        const label = document.createElement('label');
+        label.className = 'pick-row';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = channel.id;
+        cb.checked = already.has(channel.id);
+        cb.disabled = already.has(channel.id);
+        cb.addEventListener('change', () => {
+          if (cb.checked) picked.add(channel.id); else picked.delete(channel.id);
+        });
+
+        const span = document.createElement('span');
+        span.textContent = channel.title + (already.has(channel.id) ? ' (already in group)' : '');
+
+        label.appendChild(cb);
+        label.appendChild(span);
+        wrap.appendChild(label);
       }
 
-      channelsTableBody.innerHTML = html;
-      applyTagFilter();
+      body.appendChild(wrap);
     }
+  });
+  if (!result) return;
 
-    function channelTagsHtml(channel, tags) {
-      const channelTags = channel.tags || [];
-      return channelTags
-        .filter(tid => tags[tid])
-        .map(tid => {
-          const tag = tags[tid];
-          const color = tag.color || '#845EC2';
-          return `<span class="channel-tag" style="background: ${color}; color: ${isDarkColor(color) ? 'white' : '#1e1e1f'}">${escapeHtml(tag.name)}</span>`;
-        })
-        .join(' ') || '';
-    }
+  try {
+    await bulkAddToGroup([...picked], groupId);
+    await reload();
+    toast(picked.size ? 'Channels added to group' : 'No new channels selected');
+  } catch (err) {
+    toast(err.message || 'Could not add channels', 'error');
+  }
+}
 
-    function isDarkColor(hexColor) {
-      const color = hexColor.replace('#', '');
-      const num = parseInt(color, 16);
-      const r = (num >> 16) & 255;
-      const g = (num >> 8) & 255;
-      const b = num & 255;
-      // Luminance calculation
-      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      return luminance > 0.5;
-    }
+/* ---------------------------------------------------------------- tags */
 
-    // --- Tags Filter ---
-    async function renderTagsFilter() {
-      const tags = await getAllTags();
-      const channels = await getAllChannels();
+async function createTagFlow() {
+  const result = await openDialog({
+    title: 'New tag',
+    fields: [
+      { name: 'name', label: 'Tag name', required: true },
+      { name: 'color', label: 'Colour', type: 'color', value: '#845EC2' }
+    ],
+    confirmLabel: 'Create'
+  });
+  if (!result) return;
 
-      if (Object.keys(tags).length === 0) {
-        tagsFilter.innerHTML = '';
-        return;
+  try {
+    await createTag(result.name.trim(), result.color);
+    await reload();
+    toast('Tag created');
+  } catch (err) {
+    toast(err.message || 'Could not create tag', 'error');
+  }
+}
+
+async function editTagFlow(tagId) {
+  const tag = state.data.tags[tagId];
+  if (!tag) return;
+
+  const result = await openDialog({
+    title: 'Edit tag',
+    fields: [
+      { name: 'name', label: 'Tag name', value: tag.name, required: true },
+      { name: 'color', label: 'Colour', type: 'color', value: safeColor(tag.color) }
+    ],
+    confirmLabel: 'Save'
+  });
+  if (!result) return;
+
+  try {
+    await renameTag(tagId, result.name.trim());
+    await mutate((data) => {
+      if (data.tags[tagId]) data.tags[tagId].color = safeColor(result.color);
+      return true;
+    });
+    await reload();
+    toast('Tag updated');
+  } catch (err) {
+    toast(err.message || 'Could not update tag', 'error');
+  }
+}
+
+async function deleteTagFlow(tagId) {
+  const tag = state.data.tags[tagId];
+  if (!tag) return;
+
+  const ok = await confirmDialog(
+    'Delete "' + tag.name + '"?',
+    'The tag is removed from every channel. Channels themselves are kept.',
+    'Delete tag'
+  );
+  if (!ok) return;
+
+  try {
+    await deleteTag(tagId);
+    if (state.filterTag === tagId) state.filterTag = '';
+    await reload();
+    toast('Tag deleted');
+  } catch (err) {
+    toast(err.message || 'Could not delete tag', 'error');
+  }
+}
+
+async function assignTagFlow(tagId) {
+  const tag = state.data.tags[tagId];
+  if (!tag) return;
+
+  const channels = Object.values(state.data.channels).sort(sortByName);
+  const picked = new Set((tag.channelIds || []).filter((id) => state.data.channels[id]));
+
+  const result = await openDialog({
+    title: 'Channels for "' + tag.name + '"',
+    description: channels.length ? 'Tick the channels that should carry this tag.' : 'No channels are stored yet.',
+    wide: true,
+    confirmLabel: 'Save',
+    renderBody(body) {
+      const wrap = document.createElement('div');
+      wrap.className = 'pick-list';
+
+      for (const channel of channels) {
+        const label = document.createElement('label');
+        label.className = 'pick-row';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = channel.id;
+        cb.checked = picked.has(channel.id);
+        cb.addEventListener('change', () => {
+          if (cb.checked) picked.add(channel.id); else picked.delete(channel.id);
+        });
+
+        const span = document.createElement('span');
+        span.textContent = channel.title;
+
+        label.appendChild(cb);
+        label.appendChild(span);
+        wrap.appendChild(label);
       }
 
-      let html = '';
-      for (const [tagId, tag] of Object.entries(tags)) {
-        const channelCount = (tag.channelIds || []).filter(cid => channels[cid]).length;
-        html += `
-          <div class="tag-filter-chip${tagId === activeTagFilter ? ' active' : ''}" data-tag-id="${tagId}" style="flex: 1;">
-            ${escapeHtml(tag.name)} (${channelCount})
-          </div>`;
-      }
+      body.appendChild(wrap);
+    }
+  });
+  if (!result) return;
 
-      tagsFilter.innerHTML = html;
+  try {
+    await mutate((data) => {
+      const target = data.tags[tagId];
+      if (!target) return false;
+      const ids = [...picked];
+      target.channelIds = ids;
+      for (const channel of Object.values(data.channels)) {
+        const should = ids.includes(channel.id);
+        const has = channel.tags.includes(tagId);
+        if (should && !has) channel.tags.push(tagId);
+        if (!should && has) channel.tags = channel.tags.filter((id) => id !== tagId);
+      }
+      return true;
+    });
+    await reload();
+    toast('Tag updated');
+  } catch (err) {
+    toast(err.message || 'Could not update tag', 'error');
+  }
+}
+
+/* -------------------------------------------------------------- backup */
+
+function downloadText(text, filename) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportFlow() {
+  try {
+    const json = await exportData();
+    downloadText(json, 'mytube-groups-' + new Date().toISOString().slice(0, 10) + '.json');
+    toast('Backup downloaded');
+  } catch (err) {
+    toast(err.message || 'Export failed', 'error');
+  }
+}
+
+function resetImportPanel() {
+  state.pendingImport = null;
+  els.importPanel.hidden = true;
+  els.importError.hidden = true;
+  els.importError.textContent = '';
+  els.importFile.value = '';
+  els.importCounts.textContent = '';
+  els.importFileName.textContent = '';
+}
+
+function readImportFile(file) {
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || '');
+    try {
+      const preview = Core.importPreview(text);
+      state.pendingImport = { json: text, name: file.name };
+      els.importPanel.hidden = false;
+      els.importError.hidden = true;
+
+      els.importFileName.textContent = file.name +
+        ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
+
+      els.importCounts.innerHTML =
+        '<li><strong>' + preview.counts.groups + '</strong> groups</li>' +
+        '<li><strong>' + preview.counts.channels + '</strong> channels</li>' +
+        '<li><strong>' + preview.counts.tags + '</strong> tags</li>' +
+        '<li><strong>' + preview.counts.playlists + '</strong> playlists</li>';
+    } catch (err) {
+      state.pendingImport = null;
+      els.importPanel.hidden = true;
+      els.importError.hidden = false;
+      els.importError.textContent = err.message || 'That file could not be read';
+    }
+  };
+  reader.onerror = () => {
+    els.importError.hidden = false;
+    els.importError.textContent = 'Could not read the selected file';
+  };
+  reader.readAsText(file);
+}
+
+async function applyImportFlow() {
+  if (!state.pendingImport) return;
+
+  const modeInput = document.querySelector('input[name="importMode"]:checked');
+  const mode = modeInput ? modeInput.value : 'merge';
+
+  if (mode === 'replace') {
+    const ok = await confirmDialog(
+      'Replace all local data?',
+      'Your current groups, channels and tags are discarded and replaced with the file contents. This cannot be undone.',
+      'Replace everything'
+    );
+    if (!ok) return;
+  }
+
+  try {
+    await importData(state.pendingImport.json, mode);
+    resetImportPanel();
+    state.selection.clear();
+    state.selectedGroupId = null;
+    state.filterGroup = '';
+    state.filterTag = '';
+    await reload();
+    toast(mode === 'replace' ? 'Data replaced' : 'Backup merged');
+  } catch (err) {
+    els.importError.hidden = false;
+    els.importError.textContent = err.message || 'Import failed';
+  }
+}
+
+/* ---------------------------------------------------------------- bulk */
+
+async function bulkGroupFlow(add) {
+  const groupId = els.bulkGroupSelect.value;
+  if (!groupId) { toast('Choose a group first', 'error'); return; }
+
+  const ids = [...state.selection];
+  if (!ids.length) return;
+
+  try {
+    const count = add ? await bulkAddToGroup(ids, groupId) : await bulkRemoveFromGroup(ids, groupId);
+    await reload();
+    toast((add ? 'Added ' : 'Removed ') + count + (count === 1 ? ' channel' : ' channels'));
+  } catch (err) {
+    toast(err.message || 'Bulk update failed', 'error');
+  }
+}
+
+async function bulkTagFlow() {
+  const tagId = els.bulkTagSelect.value;
+  if (!tagId) { toast('Choose a tag first', 'error'); return; }
+
+  const ids = [...state.selection];
+  if (!ids.length) return;
+
+  try {
+    const count = await bulkAddTag(ids, tagId);
+    await reload();
+    toast('Tagged ' + count + (count === 1 ? ' channel' : ' channels'));
+  } catch (err) {
+    toast(err.message || 'Bulk tagging failed', 'error');
+  }
+}
+
+/* ------------------------------------------------------------ deep link */
+
+function applyHashTarget() {
+  const target = Core.parseHashTarget(location.hash);
+  if (!target.groupId || !state.data.groups[target.groupId]) return;
+
+  state.selectedGroupId = target.groupId;
+  state.expanded.add(target.groupId);
+
+  let parent = state.data.groups[target.groupId].parentId;
+  while (parent && state.data.groups[parent]) {
+    state.expanded.add(parent);
+    parent = state.data.groups[parent].parentId;
+  }
+
+  setView('groups');
+  renderTree();
+  renderPane();
+}
+
+/* --------------------------------------------------------------- theme */
+
+function applyTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  els.themeLabel.textContent = dark ? 'Light theme' : 'Dark theme';
+}
+
+/* -------------------------------------------------------------- wiring */
+
+function wireEvents() {
+  for (const item of els.navItems) {
+    item.addEventListener('click', () => setView(item.dataset.view));
+  }
+
+  els.btnCollapse.addEventListener('click', () => {
+    els.app.classList.add('collapsed');
+    els.btnExpand.focus();
+  });
+  els.btnExpand.addEventListener('click', () => {
+    els.app.classList.remove('collapsed');
+  });
+
+  els.btnTheme.addEventListener('click', () => {
+    const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+    applyTheme(dark);
+    updateSettings({ darkMode: dark }).catch(() => {});
+  });
+
+  // Global search
+  let searchTimer = null;
+  els.search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.query = els.search.value.trim().toLowerCase();
+      renderTree();
+      renderChannels();
+    }, 120);
+  });
+
+  // Groups
+  els.btnNewGroup.addEventListener('click', () => createGroupFlow(null));
+
+  els.tree.addEventListener('click', async (event) => {
+    const toggle = event.target.closest('[data-toggle]');
+    if (toggle) {
+      const id = toggle.dataset.toggle;
+      if (state.expanded.has(id)) state.expanded.delete(id); else state.expanded.add(id);
+      renderTree();
+      return;
     }
 
-    function filterChannelsByTag(tagId) {
-      activeTagFilter = activeTagFilter === tagId ? null : tagId;
-      for (const chip of tagsFilter.querySelectorAll('.tag-filter-chip')) {
-        chip.classList.toggle('active', chip.dataset.tagId === activeTagFilter);
-      }
-      applyTagFilter();
+    const action = event.target.closest('[data-act]');
+    if (action) {
+      event.stopPropagation();
+      const id = action.dataset.id;
+      if (action.dataset.act === 'rename') await renameGroupFlow(id);
+      else if (action.dataset.act === 'delete') await deleteGroupFlow(id);
+      else if (action.dataset.act === 'add-sub') await createGroupFlow(id);
+      return;
     }
 
-    function applyTagFilter() {
-      for (const row of channelsTableBody.querySelectorAll('tr[data-channel-id]')) {
-        const tagIds = row.dataset.tagIds.split(' ');
-        row.hidden = activeTagFilter !== null && !tagIds.includes(activeTagFilter);
+    const row = event.target.closest('.tree-row');
+    if (row) {
+      state.selectedGroupId = row.dataset.groupId;
+      renderTree();
+      renderPane();
+    }
+  });
+
+  // Tree drag and drop
+  els.tree.addEventListener('dragstart', (event) => {
+    const row = event.target.closest('.tree-row');
+    if (!row) return;
+    event.dataTransfer.setData('text/plain', row.dataset.groupId);
+    event.dataTransfer.effectAllowed = 'move';
+    row.classList.add('dragging');
+  });
+
+  els.tree.addEventListener('dragend', () => {
+    for (const el of els.tree.querySelectorAll('.dragging, .drop-into, .active')) {
+      el.classList.remove('dragging', 'drop-into', 'active');
+    }
+  });
+
+  els.tree.addEventListener('dragover', (event) => {
+    const row = event.target.closest('.tree-row');
+    const root = event.target.closest('.root-drop');
+    if (!row && !root) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (row) row.classList.add('drop-into');
+    if (root) root.classList.add('active');
+  });
+
+  els.tree.addEventListener('dragleave', (event) => {
+    const row = event.target.closest('.tree-row');
+    const root = event.target.closest('.root-drop');
+    if (row) row.classList.remove('drop-into');
+    if (root) root.classList.remove('active');
+  });
+
+  els.tree.addEventListener('drop', async (event) => {
+    const row = event.target.closest('.tree-row');
+    const root = event.target.closest('.root-drop');
+    if (!row && !root) return;
+    event.preventDefault();
+
+    const draggedId = event.dataTransfer.getData('text/plain');
+    for (const el of els.tree.querySelectorAll('.drop-into, .active')) {
+      el.classList.remove('drop-into', 'active');
+    }
+    if (draggedId) await moveGroupFlow(draggedId, row ? row.dataset.groupId : null);
+  });
+
+  // Group pane
+  els.btnGroupRename.addEventListener('click', () => {
+    if (state.selectedGroupId) renameGroupFlow(state.selectedGroupId);
+  });
+  els.btnGroupSub.addEventListener('click', () => {
+    if (state.selectedGroupId) createGroupFlow(state.selectedGroupId);
+  });
+  els.btnGroupDelete.addEventListener('click', () => {
+    if (state.selectedGroupId) deleteGroupFlow(state.selectedGroupId);
+  });
+  els.btnGroupAddChannels.addEventListener('click', addChannelsToGroupFlow);
+
+  els.paneChannels.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-act="remove-from-group"]');
+    if (!button || !state.selectedGroupId) return;
+    try {
+      await bulkRemoveFromGroup([button.dataset.id], state.selectedGroupId);
+      await reload();
+      toast('Removed from group');
+    } catch (err) {
+      toast(err.message || 'Could not remove channel', 'error');
+    }
+  });
+
+  // Channel filters
+  els.filterGroup.addEventListener('change', () => {
+    state.filterGroup = els.filterGroup.value;
+    renderChannels();
+  });
+  els.filterTag.addEventListener('change', () => {
+    state.filterTag = els.filterTag.value;
+    renderChannels();
+  });
+  els.sortChannels.addEventListener('change', () => {
+    state.sort = els.sortChannels.value;
+    renderChannels();
+  });
+  els.btnClearFilters.addEventListener('click', () => {
+    state.filterGroup = '';
+    state.filterTag = '';
+    state.sort = 'name';
+    state.query = '';
+    els.search.value = '';
+    els.filterGroup.value = '';
+    els.filterTag.value = '';
+    els.sortChannels.value = 'name';
+    renderTree();
+    renderChannels();
+  });
+
+  els.btnAddChannel.addEventListener('click', addChannelFlow);
+
+  // Table selection and row actions
+  els.channelsBody.addEventListener('change', (event) => {
+    const cb = event.target.closest('[data-check]');
+    if (!cb) return;
+    if (cb.checked) state.selection.add(cb.dataset.check);
+    else state.selection.delete(cb.dataset.check);
+    renderChannels();
+  });
+
+  els.channelsBody.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-act="edit-channel"]');
+    if (action) manageChannelFlow(action.dataset.id);
+  });
+
+  els.chkAll.addEventListener('change', () => {
+    const list = currentList();
+    if (els.chkAll.checked) for (const channel of list) state.selection.add(channel.id);
+    else state.selection.clear();
+    renderChannels();
+  });
+
+  // Bulk bar
+  els.btnBulkAddGroup.addEventListener('click', () => bulkGroupFlow(true));
+  els.btnBulkRemoveGroup.addEventListener('click', () => bulkGroupFlow(false));
+  els.btnBulkAddTag.addEventListener('click', bulkTagFlow);
+  els.btnBulkClear.addEventListener('click', () => {
+    state.selection.clear();
+    renderChannels();
+  });
+
+  // Tags
+  els.btnNewTag.addEventListener('click', createTagFlow);
+
+  els.tagList.addEventListener('click', async (event) => {
+    const action = event.target.closest('[data-act]');
+    if (!action) return;
+
+    const tagId = action.dataset.tag;
+    if (action.dataset.act === 'edit' || action.dataset.act === 'rename-tag') await editTagFlow(tagId);
+    else if (action.dataset.act === 'delete-tag') await deleteTagFlow(tagId);
+    else if (action.dataset.act === 'assign-tag') await assignTagFlow(tagId);
+    else if (action.dataset.act === 'untag') {
+      const channelId = action.dataset.id;
+      try {
+        await mutate((data) => {
+          const tag = data.tags[tagId];
+          const channel = data.channels[channelId];
+          if (tag) tag.channelIds = tag.channelIds.filter((id) => id !== channelId);
+          if (channel) channel.tags = channel.tags.filter((id) => id !== tagId);
+          return true;
+        });
+        await reload();
+        toast('Tag removed');
+      } catch (err) {
+        toast(err.message || 'Could not remove tag', 'error');
       }
     }
+  });
 
-    // --- Playlists ---
-    async function renderPlaylists() {
-      const playlists = await getAllPlaylists();
-      const groups = await getAllGroups();
-      const tags = await getAllTags();
+  // Backup
+  els.btnExport.addEventListener('click', exportFlow);
+  els.importFile.addEventListener('change', () => {
+    readImportFile(els.importFile.files && els.importFile.files[0]);
+  });
+  els.btnApplyImport.addEventListener('click', applyImportFlow);
+  els.btnCancelImport.addEventListener('click', resetImportPanel);
 
-      const tbody = document.getElementById('playlistsTableBody');
+  els.fileDrop.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    els.fileDrop.classList.add('dragover');
+  });
+  els.fileDrop.addEventListener('dragleave', () => els.fileDrop.classList.remove('dragover'));
+  els.fileDrop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    els.fileDrop.classList.remove('dragover');
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) readImportFile(file);
+  });
 
-      if (Object.keys(playlists).length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3" style="padding: 20px; text-align: center; color: var(--yt-text-secondary);">No playlists added yet.</td></tr>';
-        return;
-      }
+  window.addEventListener('hashchange', applyHashTarget);
 
-      let html = '';
-      for (const [playlistId, playlist] of Object.entries(playlists)) {
-        const groupNames = (playlist.groupIds || []).map(gid => groups[gid]?.name || '').filter(Boolean).join(', ') || '-';
-        const tagNames = (playlist.tagIds || []).map(tid => tags[tid]?.name || '').filter(Boolean).join(', ') || '-';
+  // Cross-context sync: changes made on a YouTube tab are reflected here.
+  const api = globalThis.browser || globalThis.chrome;
+  if (api && api.storage && api.storage.onChanged) {
+    api.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes[Core.STORAGE_KEY]) return;
+      reload();
+    });
+  }
+}
 
-        html += `
-          <tr data-playlist-id="${playlistId}">
-            <td class="playlists-cell">
-              <div class="playlist-name">${escapeHtml(playlist.title)}</div>
-              <div class="playlists-cell playlists-url">${escapeHtml(playlist.url || '')}</div>
-            </td>
-            <td>
-              <div>Groups: ${groupNames}</div>
-              <div>Tags: ${tagNames}</div>
-            </td>
-          </tr>`;
-      }
+/* ----------------------------------------------------------------- boot */
 
-      tbody.innerHTML = html;
+async function boot() {
+  await initStorage();
+  state.data = await loadData();
+
+  applyTheme(state.data.settings.darkMode !== false);
+
+  wireEvents();
+  renderAll();
+
+  if (Core.parseHashTarget(location.hash).groupId) {
+    applyHashTarget();
+  } else {
+    // Select the first root group so the pane is informative rather than empty.
+    const roots = Core.buildGroupTree(state.data.groups);
+    if (roots.length) {
+      state.selectedGroupId = roots[0].id;
+      state.expanded.add(roots[0].id);
+      renderTree();
+      renderPane();
     }
+  }
 
-    // --- Settings ---
-    async function renderSettings() {
-      const settings = await getSettings();
+  setView(state.view);
+}
 
-      // Auto-fetch interval
-      const intervalSelect = document.querySelector('#section-settings select[value="' + settings.autoFetchInterval + '"]');
-      if (intervalSelect) {
-        intervalSelect.selected = true;
-      }
-
-      // Hide watched toggle
-      const hideWatchedChecked = settings.hideWatchedByDefault !== false;
-      toggleHideWatchedLabel.textContent = hideWatchedChecked ? 'Hide watched' : 'Show watched';
-      toggleHideWatched.classList.toggle('active', hideWatchedChecked);
-
-      // Dark mode toggle
-      const darkModeEnabled = settings.darkMode !== false;
-      toggleDarkModeLabel.textContent = darkModeEnabled ? 'Disable dark mode' : 'Enable dark mode';
-      toggleDarkMode.classList.toggle('active', darkModeEnabled);
-    }
+boot().catch((err) => {
+  toast(err.message || 'Dashboard failed to start', 'error');
+});

@@ -117,6 +117,28 @@ const importData = (jsonString, mode = 'merge') => mutate((d) => {
   return true;
 });
 
+const bulkAddToGroup = (channelIds, groupId) => mutate((d) => {
+  let n = 0;
+  for (const cid of channelIds || []) if (Core.addChannelToGroup(d, cid, groupId)) n++;
+  return n;
+});
+const bulkRemoveFromGroup = (channelIds, groupId) => mutate((d) => {
+  let n = 0;
+  for (const cid of channelIds || []) if (d.channels[cid] && d.groups[groupId]) { Core.removeChannelFromGroup(d, cid, groupId); n++; }
+  return n;
+});
+const bulkAddTag = (channelIds, tagId) => mutate((d) => {
+  let n = 0;
+  for (const cid of channelIds || []) {
+    const c = d.channels[cid]; const t = d.tags[tagId];
+    if (!c || !t) continue;
+    if (!c.tags.includes(tagId)) c.tags.push(tagId);
+    if (!t.channelIds.includes(cid)) t.channelIds.push(cid);
+    n++;
+  }
+  return n;
+});
+
 export {
   initStorage, loadData, saveData, mutate,
   getAllGroups, createGroup, renameGroup, deleteGroup, moveGroup, reorderGroup,
@@ -125,5 +147,6 @@ export {
   getAllTags, createTag, renameTag, deleteTag, toggleChannelTag, addChannelToTag, removeChannelFromTag,
   getAllPlaylists, addPlaylist, removePlaylist,
   getSettings, updateSettings,
+  bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag,
   exportData, importData
 };

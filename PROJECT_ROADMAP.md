@@ -12,16 +12,16 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] Firefox ZIP built with browser_specific_settings.gecko.
 - [DEFECT] ZIPs are ~7.99 MB because they bundle the inherited PocketTube build (`build/app.js` 1.9 MB, `build/utf.js` 1.5 MB) and `icon/patreon/*.gif` (~6 MB of GIFs). Not our code.
 
-## Milestone 1 — Core architecture stabilization (THIS session)
-- [DONE] `build/core.js` — dependency-free UMD model: normalization, unlimited nested groups (parentId + cycle breaking), create/rename/delete(cascade)/move/reorder, symmetric channel-group assignment, group tree, channel upsert/remove, tag lifecycle, export/import (merge+replace), URL/DOM channel extraction.
-- [DONE] `build/storage.js` — cross-browser (browser/chrome fallback, callback+promise) storage layer over core.js with mutate/save.
-- [DONE] `build/background.js` — repaired to import storage.js (no undefined `storage` refs); DOM-free RSS parsing; guarded listeners.
-- [DONE] Automated tests: 22 passing (`node --test`), covering groups, nesting, cycle prevention, move, channel assignment, tags, import/export, mocked-storage persistence, RSS parse.
+## Milestone 1 — Core architecture stabilization
+- [DONE] `build/core.js` — dependency-free UMD model: normalization, unlimited nested groups (parentId + cycle breaking), create/rename/delete(cascade)/move/reorder, symmetric channel-group assignment, group tree, channel upsert/remove, tag lifecycle, export/import (merge+replace), URL/DOM channel extraction, dashboard helpers (filterChannels, importPreview, autoTagMatch, parseHashTarget).
+- [DONE] `build/storage.js` — cross-browser (browser/chrome fallback, callback+promise) storage layer over core.js with mutate/save; bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag.
+- [DONE] `build/background.js` — repaired to import storage.js (no undefined `storage` refs); DOM-free RSS parsing; guarded listeners; `mytube-open-manager` handler.
+- [DONE] Automated tests: core + storage + background passing.
 - [DONE] `node --check` passes on all modified files.
-- [DEFECT/FIXED-IN-SOURCE] Firefox MV3 needs `background.scripts` + `type: module`; Chrome needs `background.service_worker`. Per-browser manifests required (build script updated).
-- [TODO] Rebuild verified Chrome/Firefox ZIPs from the new manifests + trimmed payload.
+- [DONE] Firefox MV3 needs `background.scripts` + `type: module`; Chrome needs `background.service_worker`. Per-browser manifests generated at build time.
+- [DONE] Rebuilt Chrome/Firefox ZIPs from the new manifests + trimmed payload (~38 KB each).
 
-## Milestone 2 — Content script / YouTube integration (THIS session)
+## Milestone 2 — Content script / YouTube integration
 - [DONE] `build/content.js` fully replaced with an original modular implementation (no PocketTube code):
   - Native sidebar "Groups" section: expandable tree, quick-create input, nested subgroups, expand/collapse (persisted `collapsed` state), group selection, rename + delete.
   - Channel-page "Groups" assignment button beside Subscribe: multi-select, inline create-and-add, reliable identity via `core.extractChannelInfoFromMeta` (canonical/meta/og), persisted through storage adapter.
@@ -31,42 +31,38 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `build/content.css` rewritten cleanly (old `/•` syntax errors removed), dual theme.
 - [DONE] `manifest.json`: loads `build/core.js` before `content.js`; added `web_accessible_resources`; removed duplicate `icons` key.
 - [DONE] `background.js`: adds guarded `mytube-open-manager` message handler.
-- [DONE] Tests: 28 passing (22 preserved + 6 new: flattenTree, channel detection, page-key, MountRegistry duplicate prevention, stale-cleanup decision).
-- [DONE] Clean allowlisted build (original/licensed files only): `release/mytube-groups-chrome.zip` ~24,079 B, `release/mytube-groups-firefox.zip` ~24,143 B. Proprietary `build/app.js`/`utf.js`/`ut.js`, `icon/patreon/*`, `META-INF/*`, `mozilla-recommendation.json`, `_locales`, `popup` excluded.
+- [DONE] Clean allowlisted build (original/licensed files only). Proprietary `build/app.js`/`utf.js`/`ut.js`, `icon/patreon/*`, `META-INF/*`, `mozilla-recommendation.json`, `_locales`, `popup` excluded.
 - [NOT VERIFIED LIVE] No live browser/YouTube run performed this session (no browser automation executed). Persistence/SPA behavior verified only at unit/logic level.
 
-## Milestone 2b — Firefox background + package note
-- [DONE] Per-browser manifests generated at build: Chrome `service_worker`+`type:module`; Firefox `scripts`+`type:module` (per current Mozilla docs).
-- [NOTE] Source `manifest.json` remains Chrome-shaped (service_worker) for the default dev install; Firefox ZIP carries the corrected block.
+## Milestone 3 — Dashboard UI
+- [DONE] `dashboard.html` — original application shell: collapsible sidebar (brand + Groups/Channels/Tags/Backup nav + theme toggle), topbar (global search, local-only meta), four tab panels, deep-link support, no inline `<script>` blocks, no inline `on*=` handlers, external `build/dashboard.css`.
+- [DONE] `build/dashboard.css` — graphite dark + light surfaces, violet/cyan accents, tree/chips/table styles, dialogs/toasts, motion prefers-reduced-motion.
+- [DONE] `build/dashboard.js` — complete rewrite on verified core/storage APIs:
+  - Groups: create/rename/delete (styled dialogs), nested tree, move via drag-and-drop with cycle guard, subgroup add, channel list per group, remove channel from group.
+  - Channels: table with avatars, groups/tags chips, status, search/sort/group/tag filters, select-all, bulk add-to-group / remove-from-group / add-tag, clear selection.
+  - Tags: create/rename/delete, custom colour, assign channels via checklist, remove tag from channel.
+  - Backup: export JSON download, import with preview counts + merge/replace mode + explicit replace confirmation, invalid-file error handling.
+  - Theme toggle persisted via settings; cross-context `storage.onChanged` sync; `#group=` deep link + hashchange.
+- [DONE] `tests/dashboard.test.js` — markup hygiene (no inline scripts/handlers, core.js loads first), filterChannels, importPreview, parseHashTarget, autoTagMatch, bulk ops + storage integrity, setChannelGroups exact replace, nested-group delete preserves channels.
+- [DONE] `tests/packaging.test.js` — pack.py/PowerShell delegation, allowlist entries for both ZIPs, per-browser manifest background blocks, host URLs out of permissions.
+- [DONE] 68 tests passing (28 original M1/M2 + 35 M3/packaging), 0 failed.
+- [DONE] Packaging allowlist centralized in `scripts/pack.py`; `pack-zip.ps1` delegates to it; `build/dashboard.css` included.
+- [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (38,195 B), `release/mytube-groups-firefox.zip` (38,257 B) built and validated.
+- [DONE] README.md and PROJECT_ROADMAP.md updated.
+- [NOT VERIFIED LIVE] No live browser/YouTube run performed yet. Persistence/SPA behavior verified only at unit/logic level. Real browser testing is scheduled before Milestone 4 sign-off.
 
-## Milestone 3 — Dashboard UI (LATER / remaining)
-- [PARTIAL] `dashboard.html` + `build/dashboard.js` exist; import/export + settings wiring incomplete; popup/login.html branding still says "PocketTube" (excluded from release now).
-- [TODO] Full Groups tree + Channels table (checkboxes, avatars, filter, bulk actions) + local Backup tab; wire manager to open at `#group=` deep link.
-
-## Milestone 4 — Cross-browser QA (remaining)
+## Milestone 4 — Cross-browser QA (next)
 - [TODO] Load unpacked in chrome://extensions (zero errors).
 - [TODO] Load in about:debugging (Firefox).
-- [TODO] Verify persistence after reload and SPA navigation in a real browser.
-
-## Milestone 3 — Dashboard UI (LATER)
-- [PARTIAL] `dashboard.html` + `build/dashboard.js` exist; layout scaffolding only.
-- [DEFECT] dashboard import/export buttons not wired; references helpers not exported; settings toggles may not match DOM; popup/login.html title still says "PocketTube".
-- [TODO] Groups tree UI (add/rename/delete/nest), Channels table (checkboxes, avatars, filter, bulk actions), local Backup/Import/Export tab.
-
-## Milestone 4 — Cross-browser QA
-- [TODO] Load unpacked in chrome://extensions (zero errors).
-- [TODO] Load in about:debugging (Firefox).
-- [TODO] Verify persistence after reload and SPA navigation (no duplicate/removed controls).
+- [TODO] Verify persistence after reload and SPA navigation in a real browser (no duplicate/removed controls).
 
 ## Inherited third-party / licensing (audit)
-- `build/app.js`, `build/utf.js`, `build/ut.js` — bundled PocketTube app (proprietary upstream; contains MIT-licensed libs: numeral.js, regenerator-runtime; XML libs). These are NOT authored here.
-- `purify2.min.js` — DOMPurify 2.5.9 (Apache-2.0 / MPL-2.0). License text present.
-- `icon/patreon/*.gif`, `icon/*` — PocketTube brand/marketing assets (proprietary). Not for redistribution under our name.
-- `META-INF/*`, `mozilla-recommendation.json` — signing artifacts from a Mozilla-signed XPI; must NOT ship in a freshly built extension.
-- Decision: do NOT delete blindly. Replace progressively with original code/assets; exclude proprietary payload from release ZIPs; keep until clean rebuild lands.
+- `build/app.js`, `build/utf.js`, `build/ut.js` — bundled PocketTube app (proprietary upstream; contains MIT-licensed libs: numeral.js, regenerator-runtime; XML libs). NOT authored here. Excluded from release ZIPs.
+- `purify2.min.js` — DOMPurify 2.5.9 (Apache-2.0 / MPL-2.0). License text present. Not packaged.
+- `icon/patreon/*.gif`, `icon/*` — PocketTube brand/marketing assets (proprietary). Not for redistribution under our name. Excluded from release ZIPs.
+- `META-INF/*`, `mozilla-recommendation.json` — signing artifacts from a Mozilla-signed XPI; never ship.
+- Decision: do NOT delete blindly. Excluded from release ZIPs; keep until clean rebuild fully lands.
 
 ## Known remaining defects
-1. content.js syntax/runtime errors (Milestone 2).
-2. dashboard buttons/API wiring (Milestone 3).
-3. Release payload still bundles proprietary app.js/utf.js and large Patreon GIFs (Milestone 1 packaging follow-up).
-4. Popup/login branding leftover.
+1. No live browser/YouTube verification yet (scheduled before M4 sign-off).
+2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).

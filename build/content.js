@@ -379,6 +379,11 @@
   function boot() {
     mountAll().catch((e) => console.warn('[MyTube] mount', e));
     startObserver();
+    try { const a = ext(); if (a.storage && a.storage.onChanged) {
+      a.storage.onChanged.addListener((chg, area) => {
+        if (area === 'local' && chg[Core.STORAGE_KEY]) refreshGuide().catch(() => {});
+      });
+    } } catch (e) {}
     window.addEventListener('yt-navigate-finish', onNavigate, true);
     window.addEventListener('yt-page-data-updated', onNavigate, true);
     window.addEventListener('popstate', onNavigate, true);

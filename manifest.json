@@ -6,9 +6,7 @@
   "version": "1.0.0",
   "permissions": [
     "storage",
-    "alarms",
-    "activeTab",
-    "scripting"
+    "alarms"
   ],
   "host_permissions": [
     "https://www.youtube.com/*"
@@ -20,16 +18,28 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["build/core.js", "build/content.js"],
-      "css": ["build/content.css"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "build/core.js",
+        "build/content.js"
+      ],
+      "css": [
+        "build/content.css"
+      ],
       "run_at": "document_start"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["build/content.css", "icons/*"],
-      "matches": ["https://www.youtube.com/*"]
+      "resources": [
+        "build/content.css",
+        "icons/*"
+      ],
+      "matches": [
+        "https://www.youtube.com/*"
+      ]
     }
   ],
   "background": {

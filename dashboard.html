@@ -1,848 +1,276 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MyTube Groups - Dashboard</title>
-  <link rel="stylesheet" href="build/content.css">
-  <style>
-    /* ===== Root Variables & YouTube-Dark Theme ===== */
-    :root {
-      --yt-body-background: #1e1e1f;
-      --yt-appbar-background: #202023;
-      --yt-navbar-background: #141415;
-      --yt-text-primary: #e8e8ea;
-      --yt-text-secondary: #b3b3b5;
-      --yt-text-muted: #6e6e73;
-      --yt-accent-text: #ff0000;
-      --yt-selection-background: #0d47a1;
-      --yt-chip-background: #32323c;
-      --yt-chip-selected: #ff0000;
-      --yt-chip-text: #e8e8ea;
-      --yt-chip-selected-text: #ffffff;
-      --yt-icon: #cccccc;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: Roboto, 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: var(--yt-body-background);
-      color: var(--yt-text-primary);
-      margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* ===== App Toolbar ===== */
-    .app-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: nowrap;
-      gap: 8px;
-      padding: 8px 10px;
-      background: var(--yt-appbar-background);
-      border-bottom: 1px solid #37373d;
-      height: 48px;
-    }
-
-    .app-title {
-      flex: 0 0 auto;
-      font-size: 18px;
-      font-weight: 500;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      white-space: nowrap;
-    }
-
-    .app-title svg {
-      width: 24px;
-      height: 24px;
-    }
-
-    /* ===== Navigation Tabs ===== */
-    .nav-tabs {
-      display: flex;
-      gap: 4px;
-      padding: 8px 0;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-
-    .nav-tabs::-webkit-scrollbar {
-      display: none;
-    }
-
-    .nav-tab {
-      flex: 0 0 auto;
-      padding: 8px 16px;
-      background: transparent;
-      border: none;
-      border-radius: 4px;
-      color: var(--yt-text-secondary);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background 0.2s, color 0.2s;
-    }
-
-    .nav-tab:hover {
-      background: var(--yt-chip-background);
-      color: var(--yt-text-primary);
-    }
-
-    .nav-tab.active {
-      background: var(--yt-selection-background);
-      color: white;
-    }
-
-    /* ===== Main Content Area ===== */
-    .main-content {
-      padding: 16px;
-      flex: 1;
-      overflow-x: auto;
-    }
-
-    .main-content > section {
-      display: none;
-    }
-
-    .main-content > section.active {
-      display: block;
-    }
-
-    /* ===== Groups Section ===== */
-    .groups-section {
-      max-width: 1200px;
-    }
-
-    .groups-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .groups-header h1 {
-      font-size: 18px;
-      font-weight: 500;
-      margin: 0;
-    }
-
-    .add-group-btn {
-      flex: 1;
-      max-width: 200px;
-      padding: 6px 12px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 4px;
-      color: var(--yt-text-primary);
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      transition: background 0.2s;
-    }
-
-    .add-group-btn:hover {
-      background: #3a3a42;
-    }
-
-    /* Group tree view */
-    .group-tree {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .group-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
-      background: var(--yt-chip-background);
-      border-radius: 6px;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-
-    .group-item:hover {
-      background: #3a3a42;
-    }
-
-    .group-item-name {
-      flex: 1;
-      font-size: 13px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .group-item-actions {
-      display: flex;
-      gap: 4px;
-    }
-
-    .group-action-btn {
-      width: 24px;
-      height: 24px;
-      background: transparent;
-      border: none;
-      color: var(--yt-text-muted);
-      font-size: 16px;
-      cursor: pointer;
-      padding: 0;
-      border-radius: 4px;
-    }
-
-    .group-action-btn:hover {
-      color: var(--yt-accent-text);
-      background: transparent;
-    }
-
-    .group-add-channel {
-      padding: 4px 8px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 4px;
-      font-size: 12px;
-      color: var(--yt-text-secondary);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .group-add-channel:hover {
-      border-color: var(--yt-accent-text);
-      color: var(--yt-accent-text);
-    }
-
-    /* Empty state */
-    .empty-state {
-      padding: 40px 20px;
-      text-align: center;
-      color: var(--yt-text-secondary);
-    }
-
-    .empty-state svg {
-      width: 40px;
-      height: 40px;
-      margin-bottom: 12px;
-      opacity: 0.5;
-    }
-
-    /* ===== Channels Section ===== */
-    .channels-section {
-      max-width: 1200px;
-    }
-
-    .channels-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-
-    .channels-header h1 {
-      font-size: 18px;
-      font-weight: 500;
-      margin: 0;
-    }
-
-    .channel-search {
-      flex: 1;
-      max-width: 300px;
-      margin-left: 16px;
-      padding: 6px 12px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 4px;
-      color: var(--yt-text-primary);
-      font-size: 13px;
-      caret-color: var(--yt-accent-text);
-    }
-
-    .channel-search::placeholder {
-      color: var(--yt-text-muted);
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      background: var(--yt-chip-background);
-      border-radius: 10px;
-      font-size: 11px;
-      font-weight: 600;
-      margin-left: 4px;
-    }
-
-    .badge-active {
-      color: #4caf50;
-    }
-
-    .badge-later {
-      color: #ff9800;
-    }
-
-    .badge-muted {
-      color: var(--yt-text-muted);
-    }
-
-    /* Channels table */
-    .channels-table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-
-    .channels-table thead {
-      background: var(--yt-chip-background);
-    }
-
-    .channels-table th,
-    .channels-table td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #37373d;
-      font-size: 13px;
-    }
-
-    .channels-table th {
-      color: var(--yt-text-secondary);
-      font-weight: 500;
-      white-space: nowrap;
-    }
-
-    .channels-table tbody tr {
-      transition: background 0.15s;
-    }
-
-    .channels-table tbody tr:hover {
-      background: var(--yt-selection-background);
-    }
-
-    .channels-table tbody tr:hover .channel-name {
-      color: white;
-    }
-
-    .channels-table tbody tr:hover .status-badge {
-      display: inline-flex;
-    }
-
-    /* Channel row */
-    .channel-row {
-      display: grid;
-      grid-template-columns: 40px 1fr auto auto;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .channel-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 4px;
-      background: #37373d;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 16px;
-      color: var(--yt-text-secondary);
-    }
-
-    .channel-name {
-      font-size: 13px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 300px;
-    }
-
-    .channel-url {
-      font-size: 11px;
-      color: var(--yt-text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 200px;
-    }
-
-    .channel-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-
-    .channel-tag {
-      padding: 2px 6px;
-      background: var(--yt-chip-background);
-      border-radius: 10px;
-      font-size: 10px;
-      color: var(--yt-text-secondary);
-    }
-
-    .channel-tag.active {
-      background: #4caf50;
-      color: white;
-    }
-
-    .channel-tag.later {
-      background: #ff9800;
-      color: white;
-    }
-
-    .channel-tag.muted {
-      background: #6e6e73;
-      color: white;
-    }
-
-    /* ===== Tags/Columns Filter ===== */
-    .tags-filter {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 12px;
-      padding: 8px;
-      background: var(--yt-chip-background);
-      border-radius: 6px;
-    }
-
-    .tag-filter-chip {
-      padding: 4px 8px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 4px;
-      font-size: 11px;
-      color: var(--yt-text-secondary);
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .tag-filter-chip.active {
-      background: var(--yt-accent-text);
-      color: var(--yt-chip-selected-text);
-      border-color: var(--yt-accent-text);
-    }
-
-    /* ===== Playlists Section ===== */
-    .playlists-section {
-      max-width: 1200px;
-    }
-
-    .playlists-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-
-    .playlists-header h1 {
-      font-size: 18px;
-      font-weight: 500;
-      margin: 0;
-    }
-
-    .playlists-table {
-      width: 100%;
-      border-collapse: separate;
-      border-spacing: 0;
-    }
-
-    .playlists-table thead {
-      background: var(--yt-chip-background);
-    }
-
-    .playlists-table th,
-    .playlists-table td {
-      padding: 10px 12px;
-      border-bottom: 1px solid #37373d;
-      font-size: 13px;
-    }
-
-    .playlists-table th {
-      color: var(--yt-text-secondary);
-      font-weight: 500;
-    }
-
-    .playlists-table tbody tr {
-      transition: background 0.15s;
-    }
-
-    .playlists-table tbody tr:hover {
-      background: var(--yt-selection-background);
-    }
-
-    .playlists-table tbody tr:hover .playlist-name {
-      color: white;
-    }
-
-    .playlists-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .playlists-cell {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .playlists-cell .playlist-url {
-      font-size: 11px;
-      color: var(--yt-text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* ===== Settings Section ===== */
-    .settings-section {
-      max-width: 800px;
-    }
-
-    .settings-section h1 {
-      font-size: 18px;
-      font-weight: 500;
-      margin: 0 0 16px 0;
-    }
-
-    .settings-group {
-      margin-bottom: 24px;
-    }
-
-    .settings-group h2 {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--yt-text-secondary);
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #37373d;
-    }
-
-    .setting-row {
-      display: grid;
-      grid-template-columns: 150px 1fr 100px;
-      gap: 12px;
-      align-items: center;
-      padding: 8px 0;
-    }
-
-    .setting-label {
-      font-size: 13px;
-      color: var(--yt-text-secondary);
-    }
-
-    .setting-description {
-      font-size: 11px;
-      color: var(--yt-text-muted);
-      margin-top: 2px;
-    }
-
-    .toggle-switch {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 12px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 20px;
-      cursor: pointer;
-    }
-
-    .toggle-switch svg {
-      width: 20px;
-      height: 20px;
-    }
-
-    .toggle-switch .thumb {
-      width: 20px;
-      height: 20px;
-      background: #37373d;
-      border-radius: 50%;
-      transition: background 0.2s;
-    }
-
-    .toggle-switch.active .thumb {
-      background: var(--yt-accent-text);
-    }
-
-    .toggle-switch-label {
-      font-size: 13px;
-      color: var(--yt-text-primary);
-    }
-
-    .toggle-switch-label.inactive {
-      color: var(--yt-text-muted);
-    }
-
-    /* ===== Export/Import Buttons ===== */
-.buttons-row {
-      display: flex;
-      flex: 0 0 auto;
-      gap: 6px;
-      margin-top: 0;
-      white-space: nowrap;
-    }
-
-    .btn-export,
-    .btn-import {
-      flex: 0 0 auto;
-      padding: 8px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 4px;
-      color: var(--yt-text-primary);
-      font-size: 12px;
-      cursor: pointer;
-      transition: background 0.2s;
-      white-space: nowrap;
-    }
-
-    .btn-export:hover,
-    .btn-import:hover {
-      background: #3a3a42;
-    }
-
-    .btn-export:focus,
-    .btn-import:focus {
-      outline: 2px solid var(--yt-selection-background);
-      outline-offset: 2px;
-    }
-
-    /* ===== Deck View ===== */
-    .deck-view {
-      display: grid;
-      gap: 16px;
-      margin-top: 16px;
-    }
-
-    .deck-column {
-      background: var(--yt-chip-background);
-      border-radius: 8px;
-      padding: 12px;
-      min-height: 200px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-    }
-
-    .deck-column-header {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-bottom: 8px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .deck-column-tag {
-      padding: 2px 6px;
-      background: var(--yt-accent-text);
-      color: white;
-      border-radius: 3px;
-      font-size: 10px;
-    }
-
-    .deck-column-tag.later {
-      background: #ff9800;
-    }
-
-    .deck-column-tag.muted {
-      background: #6e6e73;
-    }
-
-    .deck-column-empty {
-      padding: 20px;
-      color: var(--yt-text-secondary);
-      font-size: 13px;
-      text-align: center;
-    }
-
-    .deck-video {
-      padding: 8px;
-      border-radius: 6px;
-      background: #37373d;
-      margin-bottom: 6px;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-
-    .deck-video:hover {
-      background: #404045;
-    }
-
-    .deck-video-title {
-      font-size: 11px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 4px;
-    }
-
-    /* ===== Utility Classes ===== */
-    .hidden { display: none !important; }
-    .flex { display: flex; }
-    .flex-col { display: flex; flex-direction: column; }
-    .gap-4 { gap: 4px; }
-    .gap-8 { gap: 8px; }
-    .mt-8 { margin-top: 8px; }
-    .mb-16 { margin-bottom: 16px; }
-    .pb-8 { padding-bottom: 8px; }
-  </style>
+  <title>MyTube Groups</title>
+  <link rel="stylesheet" href="build/dashboard.css">
 </head>
 <body>
-  <!-- App Toolbar -->
-  <div class="app-toolbar">
-    <div class="app-title">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 1L3 5v6c0 5 7 10 7 15a5 5 0 0 1-10 0v-6l-8 4v6c0 3 3 5 5 5s5-2 5-5v-6l8-4v6c0 5 7 11 7 15a5 5 0 0 1-10 0v-6l8-4c0-3-3-5-5-5z"/>
-        <circle cx="12" cy="17" r="3"/>
-      </svg>
-      MyTube Groups
-    </div>
+  <div class="app" id="app">
+    <a class="skip-link" href="#main">Skip to content</a>
 
-    <div class="buttons-row">
-      <button class="btn-export" id="btnExport">Export</button>
-      <button class="btn-import" id="btnImport">Import</button>
+    <aside class="sidebar" id="sidebar" aria-label="Primary">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="ico"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>MyTube</strong>
+          <small>Groups</small>
+        </span>
+      </div>
+
+      <nav class="nav" aria-label="Sections">
+        <button class="nav-item" id="navGroups" type="button" data-view="groups" aria-current="page">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+          <span class="nav-label">Groups</span>
+          <span class="nav-count" id="statGroups">0</span>
+        </button>
+        <button class="nav-item" id="navChannels" type="button" data-view="channels">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M10 10.5v3l3-1.5z"/></svg>
+          <span class="nav-label">Channels</span>
+          <span class="nav-count" id="statChannels">0</span>
+        </button>
+        <button class="nav-item" id="navTags" type="button" data-view="tags">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 10.4V5a1 1 0 0 1 1-1h5.4a2 2 0 0 1 1.4.6l6.6 6.6a1.5 1.5 0 0 1 0 2.1l-4.1 4.1a1.5 1.5 0 0 1-2.1 0L4.6 11.8a2 2 0 0 1-.6-1.4z"/><path d="M8 8h.01"/></svg>
+          <span class="nav-label">Tags</span>
+          <span class="nav-count" id="statTags">0</span>
+        </button>
+        <button class="nav-item" id="navBackup" type="button" data-view="backup">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+          <span class="nav-label">Backup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button class="nav-item" id="btnCollapse" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M15 6l-6 6 6 6"/><path d="M20 5v14"/></svg>
+          <span class="nav-label">Collapse</span>
+        </button>
+        <button class="nav-item" id="btnTheme" type="button" title="Toggle theme">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+          <span class="nav-label" id="themeLabel">Light theme</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main" id="main">
+      <header class="topbar">
+        <button class="icon-btn only-collapsed" id="btnExpand" type="button" title="Expand sidebar" aria-label="Expand sidebar">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M9 6l6 6-6 6"/><path d="M4 5v14"/></svg>
+        </button>
+        <div class="search">
+          <svg viewBox="0 0 24 24" class="ico search-ico" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+          <input type="search" id="globalSearch" placeholder="Search groups and channels" autocomplete="off" aria-label="Search groups and channels">
+        </div>
+        <div class="topbar-meta">Local only &middot; no account</div>
+      </header>
+
+      <main class="views" id="views">
+
+        <!-- ============ GROUPS ============ -->
+        <section class="view" id="view-groups" data-view="groups" aria-labelledby="groupsTitle">
+          <header class="view-head">
+            <div>
+              <h1 id="groupsTitle">Groups</h1>
+              <p class="view-sub">Nest groups as deep as you need. Drag a group onto another to move it.</p>
+            </div>
+            <button class="btn primary" id="btnNewGroup" type="button">
+              <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              New group
+            </button>
+          </header>
+
+          <div class="groups-layout">
+            <div class="panel tree-panel">
+              <div class="panel-head">
+                <h2>Group tree</h2>
+                <span class="hint" id="groupTreeHint"></span>
+              </div>
+              <ul class="tree" id="groupTree" role="tree" aria-label="Group tree"></ul>
+              <div class="empty" id="groupEmpty" hidden>
+                <p class="empty-title">No groups yet</p>
+                <p class="empty-body">Create your first group to start organising channels. You can also create groups directly from the YouTube sidebar.</p>
+              </div>
+            </div>
+
+            <section class="panel pane" id="groupPane" aria-live="polite">
+              <div class="pane-empty" id="groupPaneEmpty">
+                <p class="empty-title">Select a group</p>
+                <p class="empty-body">Pick a group on the left to see the channels inside it.</p>
+              </div>
+              <div class="pane-body" id="groupPaneBody" hidden>
+                <div class="pane-head">
+                  <div class="pane-title-wrap">
+                    <p class="crumb" id="groupPaneCrumb"></p>
+                    <h2 id="groupPaneTitle"></h2>
+                    <p class="pane-meta" id="groupPaneMeta"></p>
+                  </div>
+                  <div class="pane-actions">
+                    <button class="btn ghost" id="btnGroupRename" type="button">Rename</button>
+                    <button class="btn ghost" id="btnGroupSub" type="button">Subgroup</button>
+                    <button class="btn ghost danger-text" id="btnGroupDelete" type="button">Delete</button>
+                  </div>
+                </div>
+                <div class="pane-toolbar">
+                  <h3>Channels</h3>
+                  <button class="btn" id="btnGroupAddChannels" type="button">Add channels</button>
+                </div>
+                <ul class="channel-list" id="groupPaneChannels"></ul>
+                <p class="empty-inline" id="groupPaneNoChannels" hidden>This group is empty. Use <strong>Add channels</strong> or assign channels from a YouTube channel page.</p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ============ CHANNELS ============ -->
+        <section class="view" id="view-channels" data-view="channels" aria-labelledby="channelsTitle" hidden>
+          <header class="view-head">
+            <div>
+              <h1 id="channelsTitle">Channels</h1>
+              <p class="view-sub">Everything stored locally in your browser. Nothing is uploaded.</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn" id="btnAddChannel" type="button">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Add channel
+              </button>
+            </div>
+          </header>
+
+          <div class="filters">
+            <label class="field">
+              <span>Group</span>
+              <select id="filterGroup"><option value="">All groups</option></select>
+            </label>
+            <label class="field">
+              <span>Tag</span>
+              <select id="filterTag"><option value="">All tags</option></select>
+            </label>
+            <label class="field">
+              <span>Sort</span>
+              <select id="sortChannels">
+                <option value="name">Name A-Z</option>
+                <option value="recent">Recently updated</option>
+              </select>
+            </label>
+            <button class="btn ghost" id="btnClearFilters" type="button">Clear</button>
+          </div>
+
+          <div class="bulkbar" id="bulkBar" hidden>
+            <span class="bulk-count" id="bulkCount">0 selected</span>
+            <div class="bulk-actions">
+              <select id="bulkGroupSelect" aria-label="Group for bulk action"><option value="">Choose group</option></select>
+              <button class="btn small" id="btnBulkAddGroup" type="button">Add to group</button>
+              <button class="btn small ghost" id="btnBulkRemoveGroup" type="button">Remove</button>
+              <span class="bulk-div"></span>
+              <select id="bulkTagSelect" aria-label="Tag for bulk action"><option value="">Choose tag</option></select>
+              <button class="btn small" id="btnBulkAddTag" type="button">Add tag</button>
+              <span class="bulk-div"></span>
+              <button class="btn small ghost" id="btnBulkClear" type="button">Clear selection</button>
+            </div>
+          </div>
+
+          <div class="panel table-panel">
+            <table class="table" id="channelTable">
+              <thead>
+                <tr>
+                  <th class="col-check"><input type="checkbox" id="chkAll" aria-label="Select all channels"></th>
+                  <th>Channel</th>
+                  <th>Groups</th>
+                  <th>Tags</th>
+                  <th class="col-status">Status</th>
+                  <th class="col-actions"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="channelsBody"></tbody>
+            </table>
+            <div class="empty" id="channelsEmpty" hidden>
+              <p class="empty-title">No channels yet</p>
+              <p class="empty-body">Channels appear here after you assign them on a YouTube channel page, or add one manually with <strong>Add channel</strong>.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ TAGS ============ -->
+        <section class="view" id="view-tags" data-view="tags" aria-labelledby="tagsTitle" hidden>
+          <header class="view-head">
+            <div>
+              <h1 id="tagsTitle">Tags</h1>
+              <p class="view-sub">Labels you apply by hand. A channel can carry many tags.</p>
+            </div>
+            <button class="btn primary" id="btnNewTag" type="button">
+              <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              New tag
+            </button>
+          </header>
+          <div class="tag-grid" id="tagList"></div>
+          <div class="empty" id="tagsEmpty" hidden>
+            <p class="empty-title">No tags yet</p>
+            <p class="empty-body">Tags let you cut across groups - for example "weekly", "tech" or "watch later".</p>
+          </div>
+        </section>
+
+        <!-- ============ BACKUP ============ -->
+        <section class="view" id="view-backup" data-view="backup" aria-labelledby="backupTitle" hidden>
+          <header class="view-head">
+            <div>
+              <h1 id="backupTitle">Backup</h1>
+              <p class="view-sub">Move your library between browsers. Files stay on your machine.</p>
+            </div>
+          </header>
+
+          <div class="backup-layout">
+            <section class="panel card">
+              <h2>Export</h2>
+              <p class="card-body">Download every group, nested group, channel, tag and setting as one JSON file.</p>
+              <dl class="stat-list">
+                <div><dt>Groups</dt><dd id="backupGroups">0</dd></div>
+                <div><dt>Channels</dt><dd id="backupChannels">0</dd></div>
+                <div><dt>Tags</dt><dd id="backupTags">0</dd></div>
+              </dl>
+              <button class="btn primary" id="btnExport" type="button">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 4v14m0 0 4-4m-4 4-4-4"/><path d="M5 18h14"/></svg>
+                Download JSON
+              </button>
+            </section>
+
+            <section class="panel card">
+              <h2>Import</h2>
+              <p class="card-body">Choose a backup file. You will see what it contains before anything is written.</p>
+              <label class="file-drop" id="fileDrop">
+                <input type="file" id="importFile" accept="application/json,.json">
+                <span class="file-drop-title">Choose a .json backup</span>
+                <span class="file-drop-sub">or drop the file here</span>
+              </label>
+
+              <div class="import-panel" id="importPanel" hidden>
+                <p class="import-file" id="importFileName"></p>
+                <ul class="import-counts" id="importCounts"></ul>
+                <fieldset class="mode-set">
+                  <legend>Import mode</legend>
+                  <label class="radio"><input type="radio" name="importMode" value="merge" checked> <span><strong>Merge</strong> - keep what you have, add and update from the file</span></label>
+                  <label class="radio"><input type="radio" name="importMode" value="replace"> <span><strong>Replace</strong> - discard current data and use the file only</span></label>
+                </fieldset>
+                <p class="import-error" id="importError" role="alert" hidden></p>
+                <div class="import-actions">
+                  <button class="btn primary" id="btnApplyImport" type="button">Apply import</button>
+                  <button class="btn ghost" id="btnCancelImport" type="button">Cancel</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+      </main>
     </div>
   </div>
 
-  <!-- Main Content -->
-  <div class="main-content">
-    <!-- Groups Section -->
-    <section id="section-groups" class="active groups-section">
-      <div class="groups-header">
-        <h1>Groups</h1>
-        <button class="add-group-btn" id="btnAddGroup">Create New Group</button>
-      </div>
+  <div id="dialogHost"></div>
+  <div id="toastHost" class="toast-host" aria-live="polite" aria-atomic="true"></div>
 
-      <div class="group-tree" id="groupTree">
-        <!-- Groups will be rendered here -->
-      </div>
-
-      <div class="empty-state" id="emptyGroups">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M3 12l2-2m0 0l7-7m7 7l2 2m0 0l7 7m7-7H3"/>
-        </svg>
-        <span>No groups yet. Click "Create New Group" to get started.</span>
-      </div>
-    </section>
-
-    <!-- Channels Section -->
-    <section id="section-channels" class="channels-section">
-      <div class="channels-header">
-        <h1>Channels</h1>
-        <input type="text" class="channel-search" placeholder="Search channels..." id="channelSearch">
-      </div>
-
-      <div class="tags-filter" id="tagsFilter">
-        <!-- Tags will be rendered here -->
-      </div>
-
-      <table class="channels-table">
-        <thead>
-          <tr>
-            <th>Channel</th>
-            <th>URL</th>
-            <th>Tags</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="channelsTableBody">
-          <!-- Channels will be rendered here -->
-        </tbody>
-      </table>
-    </section>
-
-    <!-- Playlists Section -->
-    <section id="section-playlists" class="playlists-section">
-      <div class="playlists-header">
-        <h1>Playlists</h1>
-      </div>
-
-      <table class="playlists-table">
-        <thead>
-          <tr>
-            <th>Playlist</th>
-            <th>URL</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="playlistsTableBody">
-          <!-- Playlists will be rendered here -->
-        </tbody>
-      </table>
-    </section>
-
-    <!-- Settings Section -->
-    <section id="section-settings" class="settings-section">
-      <h2>General Settings</h2>
-      <div class="setting-row">
-        <label class="setting-label">Auto-fetch interval</label>
-        <select style="padding: 6px 12px; background: var(--yt-chip-background); border: 1px solid #37373d; border-radius: 4px; color: var(--yt-text-primary);">
-          <option value="15">Every 15 minutes</option>
-          <option value="30">Every 30 minutes (recommended)</option>
-          <option value="60">Every 60 minutes</option>
-          <option value="1440">Daily</option>
-        </select>
-        <span class="setting-description">How often to fetch RSS feeds</span>
-      </div>
-
-      <div class="setting-row">
-        <label class="setting-label">Hide watched videos</label>
-        <div class="toggle-switch" id="toggleHideWatched">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="5" y1="12" x2="12" y2="5"/>
-            <line x1="12" y1="5" x2="5" y2="12"/>
-          </svg>
-          <span class="thumb"></span>
-          <span class="toggle-switch-label" id="toggleHideWatchedLabel">Hide watched</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <label class="setting-label">Dark mode</label>
-        <div class="toggle-switch" id="toggleDarkMode">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="5"/>
-            <line x1="12" y1="1" x2="12" y2="3"/>
-            <line x1="12" y1="21" x2="12" y2="23"/>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-            <line x1="1" y1="12" x2="3" y2="12"/>
-            <line x1="21" y1="12" x2="23" y2="12"/>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-          </svg>
-          <span class="thumb"></span>
-          <span class="toggle-switch-label" id="toggleDarkModeLabel">Dark mode</span>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <label class="setting-label">Cache TTL</label>
-        <select style="padding: 6px 12px; background: var(--yt-chip-background); border: 1px solid #37373d; border-radius: 4px; color: var(--yt-text-primary);">
-          <option value="30">30 minutes</option>
-          <option value="60">60 minutes</option>
-          <option value="120">120 minutes</option>
-          <option value="360">6 hours</option>
-          <option value="720">12 hours</option>
-        </select>
-        <span class="setting-description">How long to keep fetched videos in cache</span>
-      </div>
-    </section>
-  </div>
-
-  <!-- ===== Dashboard JS ===== -->
-  <script type="module" src="./build/dashboard.js"></script>
+  <script src="build/core.js"></script>
+  <script type="module" src="build/dashboard.js"></script>
 </body>
 </html>

@@ -428,6 +428,63 @@
     return { id, handle: handle || (fromUrl ? fromUrl.handle : ''), title, url, icon: o.icon || '' };
   }
 
+  // ---- Dashboard helpers (pure, DOM-free) ----
+  // Evaluate auto-tagging rules against a channel. Rules: [{id,name,type,value,tagId}]
+  function autoTagMatch(channel, rules) {
+    const out = [];
+    const c = channel || {};
+    for (const r of rules || []) {
+      if (!r || !r.tagId || !r.value) continue;
+      const hay = r.type === 'url-contains' ? String(c.url || '') : String(c.title || '');
+      if (hay.toLowerCase().includes(String(r.value).toLowerCase())) out.push(r);
+    }
+    return out;
+  }
+
+  // Parse + normalize an import payload without applying it. Throws on invalid JSON.
+  function importPreview(jsonString) {
+    let raw;
+    try { raw = JSON.parse(jsonString); } catch (e) { throw new Error('Invalid JSON file'); }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Not a MyTube Groups backup');
+    const data = normalizeData(raw);
+    return {
+      ok: true,
+      counts: {
+        groups: Object.keys(data.groups).length,
+        channels: Object.keys(data.channels).length,
+        tags: Object.keys(data.tags).length,
+        playlists: Object.keys(data.playlists).length
+      },
+      data
+    };
+  }
+
+  // Filter/sort channels for the channels table.
+  function filterChannels(channels, opts) {
+    const o = opts || {};
+    const q = String(o.query || '').trim().toLowerCase();
+    let list = Object.values(channels || {});
+    if (o.groupId) list = list.filter((c) => (c.groups || []).includes(o.groupId));
+    if (o.tagId) list = list.filter((c) => (c.tags || []).includes(o.tagId));
+    if (q) list = list.filter((c) => String(c.title || '').toLowerCase().includes(q) || String(c.url || '').toLowerCase().includes(q));
+    const byName = (a, b) => String(a.title || '').localeCompare(String(b.title || ''));
+    if (o.sort === 'recent') {
+      list.sort((a, b) => (b.lastFetched || 0) - (a.lastFetched || 0) || byName(a, b));
+    } else {
+      list.sort(byName);
+    }
+    return list;
+  }
+
+  // Parse '#group=<id>' style deep links.
+  function parseHashTarget(hash) {
+    const out = { groupId: null };
+    if (!hash || typeof hash !== 'string') return out;
+    const m = hash.replace(/^#/, '').split('&').find((p) => p.startsWith('group='));
+    if (m) out.groupId = decodeURIComponent(m.slice(6)) || null;
+    return out;
+  }
+
   // Mount registry: guarantees one mount per page key (duplicate-injection prevention).
   function MountRegistry() {
     const mounted = new Map();
@@ -458,6 +515,7 @@
     createTag, renameTag, deleteTag, toggleChannelTag,
     exportJson, importJson,
     extractChannelFromUrl, extractChannelFromDocument,
-    flattenTree, isChannelPageUrl, pageKeyFromUrl, extractChannelInfoFromMeta, MountRegistry
+    flattenTree, isChannelPageUrl, pageKeyFromUrl, extractChannelInfoFromMeta, MountRegistry,
+    autoTagMatch, importPreview, filterChannels, parseHashTarget
   };
 });
