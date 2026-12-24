@@ -90,6 +90,18 @@ async function performHealthCheck() {
 
 // Auto-discovery: open a temp tab on YouTube subscriptions page, discover channels,
 // close the tab, and return results. Runs in background where chrome.tabs API is valid.
+// Timeout helper for background cross-tab messaging.
+function withTimeoutBg(promise, ms, what) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(what + ' timed out after ' + ms + 'ms')), ms);
+  });
+  return Promise.race([promise, timeout]).then((v) => { clearTimeout(timer); return v; });
+}
+
+// Track the active temp-tab discovery so it can be aborted from cancelSyncFlow.
+let activeAutoDiscoverTabId = null;
+
 async function handleAutoDiscover() {
   const e = ext();
   if (!e || !e.tabs) {
@@ -100,12 +112,16 @@ async function handleAutoDiscover() {
   let tab;
   try {
     tab = await e.tabs.create({ url: subUrl, active: false });
+    activeAutoDiscoverTabId = tab.id;
+    console.log('[MyTube][diag] handleAutoDiscover: created temp tab id=' + tab.id);
   } catch (err) {
+    console.error('[MyTube][diag] handleAutoDiscover: tab creation failed', err && err.message);
     return { error: 'Could not open subscriptions tab: ' + (err && err.message ? err.message : String(err)) };
   }
 
   let channels = [];
-  const maxPolls = 40; // ~10 seconds at 250ms
+  let lastError = null;
+  const maxPolls = 60; // ~15 seconds at 250ms
   try {
     for (let p = 0; p < maxPolls; p++) {
       await new Promise((resolve) => setTimeout(resolve, 250));
@@ -113,18 +129,24 @@ async function handleAutoDiscover() {
       try {
         updated = await e.tabs.get(tab.id);
       } catch (err) {
+        console.log('[MyTube][diag] handleAutoDiscover: tab gone', tab.id);
         break; // tab closed or gone
       }
       if (!updated || updated.status !== 'complete') continue;
 
       // Ask the content script in the temp tab to discover subscriptions.
       try {
-        const result = await e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
+        const result = await withTimeoutBg(e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }), 5000, 'temp-tab discovery');
         if (result && !result.error && result.channels) {
           channels = result.channels;
+          console.log('[MyTube][diag] handleAutoDiscover: discovered ' + channels.length + ' channels from tab ' + tab.id);
           break;
         }
+        lastError = result && result.error ? result.error : 'no channels returned';
+        console.log('[MyTube][diag] handleAutoDiscover: poll ' + p + ' result=', result);
       } catch (err) {
+        lastError = err && err.message ? err.message : String(err);
+        console.log('[MyTube][diag] handleAutoDiscover: poll ' + p + ' sendMessage failed:', lastError);
         // Tab may not be ready yet; keep polling.
       }
     }
@@ -132,10 +154,17 @@ async function handleAutoDiscover() {
     // Always close only the tab we created.
     try {
       await e.tabs.remove(tab.id);
-    } catch (err) {}
+      console.log('[MyTube][diag] handleAutoDiscover: closed temp tab id=' + tab.id);
+      if (activeAutoDiscoverTabId === tab.id) activeAutoDiscoverTabId = null;
+    } catch (err) {
+      console.error('[MyTube][diag] handleAutoDiscover: tab close failed', tab.id, err && err.message);
+    }
   }
 
-  return { channels };
+  if (channels.length) {
+    return { channels };
+  }
+  return { error: lastError || 'No subscriptions discovered from temp tab' };
 }
 
 const e = ext();
@@ -159,6 +188,18 @@ if (e && e.runtime && e.runtime.onMessage) {
         try { sendResponse(result); } catch (err) { console.error('auto-discover response', err); }
       });
       return true; // async response via sendResponse
+    }
+    if (msg && msg.type === 'mytube-abort-discovery') {
+      // Cancel in-flight temp-tab discovery by closing the tab we created.
+      if (activeAutoDiscoverTabId) {
+        try {
+          e.tabs.remove(activeAutoDiscoverTabId).catch(() => {});
+          console.log('[MyTube][diag] background: aborted temp-tab discovery id=' + activeAutoDiscoverTabId);
+        } catch (err) {}
+        activeAutoDiscoverTabId = null;
+      }
+      sendResponse({ ok: true });
+      return true;
     }
     return false;
   });

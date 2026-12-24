@@ -1,0 +1,238 @@
+# PRODUCT_REQUIREMENTS.md — MyTube Groups
+
+**Project:** MyTube Groups  
+**Owner:** Vinojan  
+**Status:** Draft — requirements classified by verification level  
+**Foundation:** Existing tested application (build/core.js, build/storage.js, build/content.js, build/background.js, build/dashboard.js, build/sync.js, build/discovery.js)  
+**Constraint:** Independent implementation and licensed assets only — no proprietary code or protected assets copied.
+
+## Status Legend
+
+| Status | Meaning |
+|--------|---------|
+| **Implemented** | Code exists in the committed source tree |
+| **Automated tests passed** | Covered by `node --test tests/*.test.js tests/*.test.mjs` |
+| **Manually verified** | Confirmed by live browser testing |
+| **Defective** | Known live-browser defect confirmed by user |
+| **Pending** | Not yet implemented |
+
+---
+
+## 1. Native YouTube Sidebar
+
+**Description:** A Groups section integrated into YouTube's native guide sidebar, showing the user's channel groups as an expandable tree next to YouTube's own subscriptions.
+
+- **Status:** Implemented (build/content.js `renderGuide`), Automated tests passed (tests/content-dup.test.js, tests/content.test.js)
+- **Defective:** Duplicate Groups sidebar containers still appear in Firefox (confirmed by live testing — see Defect 1 below)
+- **Notes:** Mounted via `findGuideMount()` targeting YouTube's guide renderer. Duplicate prevention relies on `mountingGuide` mutex + `MountRegistry` + `lastMountKey` guard, but these are per content-script instance and do not prevent cross-instance duplication in Firefox.
+
+---
+
+## 2. Nested Groups
+
+**Description:** Groups can be nested to unlimited depth (parentId chain with cycle breaking). Each group shows its channel count and can be expanded/collapsed with persisted state.
+
+- **Status:** Implemented (build/core.js `buildGroupTree`, `createGroup`, `deleteGroup`, `moveGroup`), Automated tests passed (tests/core.test.js)
+- **Manually verified:** Group tree rendering, rename, delete, drag-and-drop move
+
+---
+
+## 3. Automatic Subscription Synchronization
+
+**Description:** One-click sync from any YouTube page — no manual navigation to /feed/channels required. The extension discovers subscribed channels automatically via a temporary background tab.
+
+- **Status:** Implemented (build/dashboard.js `syncSubscriptionsFlow`, build/background.js `handleAutoDiscover`, build/content.js `handleDiscoverSubscriptions`), Automated tests passed (tests/integration.test.mjs, tests/sync.test.mjs)
+- **Defective:** Manual navigation to /feed/channels is still required in both Chrome and Firefox (confirmed by live testing — see Defect 2 below). The auto-discovery delegation chain (dashboard → content script → background → temp tab → content script) is not reliably completing.
+
+---
+
+## 4. Full-Width In-YouTube Manager
+
+**Description:** A full-width manager UI rendered within YouTube pages for managing groups, channels, and tags without leaving YouTube.
+
+- **Status:** Pending (dashboard.html is a popup action; no full-width in-YouTube manager implemented)
+- **Notes:** Currently the manager opens as a popup/dashboard. Full-width in-YouTube overlay is not implemented.
+
+---
+
+## 5. Add Group
+
+**Description:** Create a new group (top-level or subgroup) with a name.
+
+- **Status:** Implemented (build/core.js `createGroup`, build/dashboard.js `createGroupFlow`, build/content.js quick-create input), Automated tests passed (tests/core.test.js)
+- **Manually verified:** Group creation via dashboard and sidebar
+
+---
+
+## 6. Add to New Group
+
+**Description:** Assign a channel to a newly created group inline from the channel page or manager.
+
+- **Status:** Implemented (build/content.js `openAssignMenu` inline create-and-add, build/dashboard.js `manageChannelFlow`), Automated tests passed (tests/dashboard.test.js)
+
+---
+
+## 7. Remove from All Groups
+
+**Description:** Remove a channel from every group it belongs to (unassign from all groups) without deleting the channel record.
+
+- **Status:** Partially implemented — channels can be removed from individual groups via `removeChannelFromGroup` and the group-pane "remove from group" button. No single "remove from all groups" action exists.
+- **Status:** Pending (no dedicated UI action)
+
+---
+
+## 8. Unsubscribe with Confirmation
+
+**Description:** Unsubscribe from a YouTube channel with a confirmation dialog.
+
+- **Status:** Pending (not implemented — no YouTube unsubscribe API integration)
+- **Notes:** Would require YouTube API or DOM interaction with the subscribe button. Not in current scope.
+
+---
+
+## 9. Set Groups
+
+**Description:** Set the exact groups a channel belongs to (replaces all existing group assignments for that channel).
+
+- **Status:** Implemented (build/core.js `setChannelGroups`, build/dashboard.js `manageChannelFlow`), Automated tests passed (tests/dashboard.test.js `setChannelGroups replaces membership exactly`)
+
+---
+
+## 10. Automatic AI Tags
+
+**Description:** Automatically tag channels based on rules (e.g., URL contains, title contains).
+
+- **Status:** Partially implemented — `build/core.js` has `autoTagMatch()` for rule evaluation. No UI for creating/managing auto-tag rules, no automatic application on sync.
+- **Status:** Pending (AI tagging is optional per project constraints)
+
+---
+
+## 11. Unlimited Multi-Tag Filtering
+
+**Description:** Filter channels by multiple tags simultaneously, with no limit on tag count.
+
+- **Status:** Implemented for single-tag filtering (build/core.js `filterChannels` with `tagId`), Automated tests passed (tests/dashboard.test.js `filterChannels filters by tag`)
+- **Pending:** Multi-tag (multiple tags at once) filtering not implemented in UI
+
+---
+
+## 12. Searchable Million-Icon Target
+
+**Description:** A searchable collection of up to one million channel icons/avatars, subject to verified licensing and provider availability.
+
+- **Status:** Pending (target retained per project constraints; subject to licensing verification)
+- **Notes:** Currently stores channel icons as URLs from YouTube. No million-icon collection or licensing verified.
+
+---
+
+## 13. Flexible Channel Statuses
+
+**Description:** Channels can have flexible statuses (e.g., Active, Watched, custom).
+
+- **Status:** Partially implemented — `watched` array per channel, status dot in dashboard table (build/core.js `updateChannelWatched`, build/dashboard.js renderChannels)
+- **Status:** Partial — only "watched/active" binary status, no flexible/custom statuses
+
+---
+
+## 14. Group-Specific Video Feeds
+
+**Description:** View a video feed for a specific group (videos from channels in that group).
+
+- **Status:** Pending (not implemented)
+
+---
+
+## 15. Advanced Video Sorting
+
+**Description:** Sort videos by multiple criteria (date, title, channel, etc.).
+
+- **Status:** Partially implemented — channel list sorting by name/recency (build/core.js `filterChannels`). Video-level sorting not implemented.
+
+---
+
+## 16. Full VideoDeck
+
+**Description:** A VideoDeck-style multi-column video browsing interface.
+
+- **Status:** Pending (not implemented)
+
+---
+
+## 17. Latest Community Posts
+
+**Description:** Show latest community posts from subscribed channels.
+
+- **Status:** Pending (not implemented)
+
+---
+
+## 18. Unlimited Watched History
+
+**Description:** Unlimited watched-video history per channel, stored locally.
+
+- **Status:** Implemented (build/core.js `watched` array per channel, `updateChannelWatched`), Automated tests passed (tests/core.test.js)
+- **Constraint:** Preserved per project override — unlimited watched-history requirement must be maintained
+
+---
+
+## 19. Play All Videos
+
+**Description:** Play all videos in a group or channel.
+
+- **Status:** Pending (not implemented — would require YouTube integration)
+
+---
+
+## 20. Group Notifications
+
+**Description:** Notify the user of new videos in a group.
+
+- **Status:** Partially implemented — `build/background.js` has `fetchAllFeeds` / `fetchChannelFeed` RSS polling with alarms. No group-level notification UI.
+- **Status:** Partial — background feed fetching exists, notifications not wired to groups
+
+---
+
+## 21. Optional Cross-Device Synchronization
+
+**Description:** Optional sync of groups/channels/tags across devices (cloud backup/restore).
+
+- **Status:** Partially implemented — export/import JSON backup (build/core.js `exportJson`/`importJson`, build/dashboard.js `exportFlow`/`importFlow`). No cloud sync.
+- **Status:** Optional per project constraint — AI tagging and cloud sync optional
+
+---
+
+## 22. Privacy and Minimal Permissions
+
+**Description:** Local-only storage, no mandatory account, no credential extraction, minimal permissions, zero analytics telemetry by default.
+
+- **Status:** Implemented — storage is local-only (`chrome.storage.local`), permissions limited to `storage`, `alarms`, `tabs`, host permission `https://www.youtube.com/*`, no analytics
+- **Automated tests passed:** tests/packaging.test.js (host URLs out of permissions)
+
+---
+
+## Defects Confirmed by Live Browser Testing
+
+### Defect 1 — Duplicate Groups Sidebar (Firefox)
+**Symptom:** Multiple Groups sidebar containers appear in Firefox after repeated mounting / SPA navigation.  
+**Root cause:** `MountRegistry` and `mountingGuide` mutex are per content-script instance. Firefox may run multiple isolated content-script instances; each maintains its own registry, so cross-instance duplication is not prevented. DOM-based cleanup (`cleanupDuplicates`) exists but is not reliably triggered before every mount across instances.  
+**Fix needed:** DOM-centric dedup in `renderGuide` / `mountAll` — always `querySelectorAll` for existing `#mytube-groups-guide` before creating, remove all but first, refresh the survivor.
+
+### Defect 2 — Auto-Subscription Discovery Requires Manual Navigation (Chrome + Firefox)
+**Symptom:** Sync from any YouTube page other than /feed/channels does not auto-discover; user must manually navigate to /feed/channels first.  
+**Root cause:** The delegation chain (dashboard → content script `mytube-discover-subscriptions` → content script delegates to background `mytube-auto-discover` → background temp tab → temp tab content script → background → dashboard) is not reliably completing. No diagnostics exist to identify where it breaks (tab creation, content-script readiness, message response, storage completion).  
+**Fix needed:** Trace the actual runtime flow, add diagnostic error reporting at each hop, ensure content-script listener readiness, handle `tabs.sendMessage` failures with retries, guarantee temp-tab cleanup.
+
+---
+
+## Implementation Constraints (Overrides)
+
+1. Preserve existing working functionality and user data (Chrome currently works — do not regress)
+2. Preserve unlimited watched-history requirement
+3. Retain million-icon searchable collection target, subject to verified licensing and provider availability
+4. Do not introduce unnecessary frameworks
+5. Prefer supported APIs and authorized page interactions
+6. Do not copy proprietary code or protected assets
+7. Keep AI tagging and cloud synchronization optional
+8. Keep Chrome service workers and Firefox event pages
+9. Treat research performance numbers as targets, not verified implementation results
+10. Maintain minimal permissions and zero analytics telemetry by default

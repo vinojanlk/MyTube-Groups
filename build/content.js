@@ -34,7 +34,16 @@
   let mountingGuide = false; // prevents concurrent renderGuide() executions
   let discoveryAbortController = null; // aborts in-progress discovery (scrollAndDiscover)
 
-  // ---------- local storage adapter (chrome/browser, callback+promise) ----------
+// Timeout helper for cross-context messaging (prevents silent hangs).
+function withTimeout(promise, ms, what) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(what + ' timed out after ' + ms + 'ms')), ms);
+  });
+  return Promise.race([promise, timeout]).then((v) => { clearTimeout(timer); return v; });
+}
+
+// ---------- local storage adapter (chrome/browser, callback+promise) ----------
   function ext() { return globalThis.browser || globalThis.chrome; }
   function get(key) {
     return new Promise((resolve, reject) => {
@@ -120,7 +129,10 @@
     if (mountingGuide) return; // prevent concurrent executions
     mountingGuide = true;
     try {
-      // Clean up any duplicate guide containers left by prior remounts.
+      // --- Duplicate prevention (Defect 1): always dedup FIRST, before any mount.
+      // Firefox runs isolated content-script instances; each instance has its own
+      // registry/mutex, so cross-instance duplication is only prevented by
+      // removing extra DOM containers here, at the start of every render.
       const dupes = document.querySelectorAll('#' + IDS.guide);
       for (let i = 1; i < dupes.length; i++) {
         dupes[i].remove();
@@ -129,8 +141,7 @@
 
       const existing = document.getElementById(IDS.guide);
       if (existing) {
-        // Already mounted: keep the single container, but refresh its contents
-        // from current storage so SPA navigation doesn't stale the UI.
+        // Reuse the single surviving container; refresh contents from storage.
         await refreshGuide();
         mountingGuide = false;
         return;
@@ -509,9 +520,11 @@
     }
 
     try {
-      const result = await api.runtime.sendMessage({ type: 'mytube-auto-discover' });
+      const result = await withTimeout(api.runtime.sendMessage({ type: 'mytube-auto-discover' }), 8000, 'auto-discover background');
+      diag('handleDiscoverSubscriptions: auto-discover result', { channelCount: result && result.channels ? result.channels.length : 0, error: result && result.error });
       return result;
     } catch (e) {
+      diag('handleDiscoverSubscriptions: auto-discover failed', { message: e && e.message });
       return { error: 'Auto discovery failed: ' + (e && e.message ? e.message : String(e)) };
     }
   }
@@ -522,10 +535,13 @@
     if (api && api.runtime && api.runtime.onMessage) {
       api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (msg && msg.type === 'mytube-discover-subscriptions') {
-          diag('runtime.onMessage: mytube-discover-subscriptions received');
+          diag('runtime.onMessage: mytube-discover-subscriptions received', { url: location.href });
           handleDiscoverSubscriptions().then((result) => {
-            diag('runtime.onMessage: discovery complete', { channelCount: result.channels ? result.channels.length : 0 });
+            diag('runtime.onMessage: discovery complete', { channelCount: result.channels ? result.channels.length : 0, error: result.error });
             sendResponse(result);
+          }, (err) => {
+            diag('runtime.onMessage: discovery rejected', { message: err && err.message });
+            sendResponse({ error: err && err.message ? err.message : String(err) });
           });
           return true; // keep channel open for async response
         }

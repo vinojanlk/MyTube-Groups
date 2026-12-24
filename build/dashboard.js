@@ -814,6 +814,15 @@ async function syncSubscriptionsFlow() {
   state.syncAbort = new AbortController();
   const signal = state.syncAbort.signal;
 
+// Timeout helper for dashboard messaging.
+function withTimeout(promise, ms, what) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(what + ' timed out after ' + ms + 'ms')), ms);
+  });
+  return Promise.race([promise, timeout]).then((v) => { clearTimeout(timer); return v; });
+}
+
   let processed = 0;
   let total = 0;
 
@@ -832,12 +841,17 @@ async function syncSubscriptionsFlow() {
 
     // Signal that discovery is starting.
     els.syncStatusText.textContent = 'Requesting discovery…';
+    console.log('[MyTube][diag] syncSubscriptionsFlow: sending mytube-discover-subscriptions to tab ' + tab.id);
 
-    const response = await api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
+    const response = await withTimeout(api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }), 10000, 'active-tab discovery');
 
     if (!response || response.error) {
-      throw new Error(response && response.error ? response.error : 'No response from YouTube page');
+      const msg = response && response.error ? response.error : 'No response from YouTube page';
+      console.error('[MyTube][diag] syncSubscriptionsFlow: discovery failed', { tabId: tab.id, error: msg });
+      throw new Error(msg);
     }
+
+    console.log('[MyTube][diag] syncSubscriptionsFlow: discovery returned ' + (response.channels ? response.channels.length : 0) + ' channels');
 
     const channels = response.channels || [];
     total = channels.length;
@@ -910,16 +924,20 @@ async function cancelSyncFlow() {
   if (state.syncAbort) {
     state.syncAbort.abort();
   }
-  // Also abort any in-progress discovery (scrollAndDiscover) running in
-  // the active YouTube tab or via the background temp-tab discovery.
+  // Abort any in-progress discovery across all tabs and the background temp-tab discovery.
   const api = globalThis.browser || globalThis.chrome;
   if (api && api.tabs && api.runtime) {
-    api.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-      const tab = tabs[0];
-      if (tab && tab.id) {
-        api.tabs.sendMessage(tab.id, { type: 'mytube-abort-discovery' }).catch(() => {});
+    console.log('[MyTube][diag] cancelSyncFlow: broadcasting abort to all tabs and background');
+    try {
+      const tabs = await api.tabs.query({});
+      for (const tab of tabs || []) {
+        if (tab && tab.id) {
+          api.tabs.sendMessage(tab.id, { type: 'mytube-abort-discovery' }).catch(() => {});
+        }
       }
-    }).catch(() => {});
+    } catch (e) {
+      console.error('[MyTube][diag] cancelSyncFlow: tab query failed', e && e.message);
+    }
     api.runtime.sendMessage({ type: 'mytube-abort-discovery' }).catch(() => {});
   }
 }
