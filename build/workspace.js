@@ -612,7 +612,7 @@
       try {
         const response = await this.withTimeout(
           new Promise((resolve, reject) => {
-            api.runtime.sendMessage({ type: 'mytube-auto-discover' }, (result) => {
+            api.runtime.sendMessage({ type: 'mytube-sync-subscriptions', mode: 'full' }, (result) => {
               const err = api.runtime && api.runtime.lastError;
               if (err) reject(new Error(err.message));
               else resolve(result);

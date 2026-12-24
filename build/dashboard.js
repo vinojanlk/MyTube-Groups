@@ -827,27 +827,32 @@ function withTimeout(promise, ms, what) {
   let total = 0;
 
   try {
-    // Discovery runs in the YouTube page context (content script). We request
-    // it via the active YouTube tab and relay results through background.js.
+    // Route sync through the shared background controller (mytube-sync-subscriptions).
+    // This works whether the active tab is the dashboard or a YouTube page.
     const api = globalThis.browser || globalThis.chrome;
-    if (!api || !api.tabs || !api.runtime) {
+    if (!api || !api.runtime) {
       throw new Error('Browser messaging API unavailable');
-    }
-
-    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-    if (!tab || !tab.url || !/^https:\/\/(www\.)?youtube\.com\//i.test(tab.url)) {
-      throw new Error('Open a YouTube page first, then sync from there.');
     }
 
     // Signal that discovery is starting.
     els.syncStatusText.textContent = 'Requesting discovery…';
-    console.log('[MyTube][diag] syncSubscriptionsFlow: sending mytube-discover-subscriptions to tab ' + tab.id);
+    console.log('[MyTube][diag] syncSubscriptionsFlow: requesting shared sync controller (mode=' + mode + ')');
 
-    const response = await withTimeout(api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }), 10000, 'active-tab discovery');
+    const response = await withTimeout(
+      new Promise((resolve, reject) => {
+        api.runtime.sendMessage({ type: 'mytube-sync-subscriptions', mode }, (result) => {
+          const err = api.runtime && api.runtime.lastError;
+          if (err) reject(new Error(err.message));
+          else resolve(result);
+        });
+      }),
+      10000,
+      'background sync controller'
+    );
 
     if (!response || response.error) {
-      const msg = response && response.error ? response.error : 'No response from YouTube page';
-      console.error('[MyTube][diag] syncSubscriptionsFlow: discovery failed', { tabId: tab.id, error: msg });
+      const msg = response && response.error ? response.error : 'No response from background sync controller';
+      console.error('[MyTube][diag] syncSubscriptionsFlow: discovery failed', { mode, error: msg });
       throw new Error(msg);
     }
 

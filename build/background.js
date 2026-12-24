@@ -167,6 +167,104 @@ async function handleAutoDiscover() {
   return { error: lastError || 'No subscriptions discovered from temp tab' };
 }
 
+// Shared sync controller: finds an existing YouTube subscriptions tab or
+// creates a temporary one, runs discovery, and returns channels.
+// Used by dashboard, native workspace, and popup alike.
+async function handleSyncSubscriptions(msg) {
+  const e = ext();
+  if (!e || !e.tabs) {
+    return { error: 'Browser tabs API unavailable in background.' };
+  }
+
+  const mode = (msg && msg.mode) || 'full';
+
+  // 1. Try an existing YouTube subscriptions tab first (no new tab needed).
+  let existingTabs = [];
+  try {
+    existingTabs = await e.tabs.query({ url: 'https://www.youtube.com/feed/channels' });
+  } catch (err) {
+    existingTabs = [];
+  }
+
+  for (const tab of existingTabs || []) {
+    if (tab && tab.id) {
+      try {
+        const result = await withTimeoutBg(
+          e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }),
+          10000,
+          'existing-subscriptions-tab discovery'
+        );
+        if (result && !result.error && result.channels) {
+          console.log('[MyTube][diag] handleSyncSubscriptions: discovered ' +
+            result.channels.length + ' channels from existing tab ' + tab.id);
+          return { channels: result.channels, mode };
+        }
+      } catch (err) {
+        console.log('[MyTube][diag] handleSyncSubscriptions: existing tab ' +
+          tab.id + ' failed:', err && err.message);
+      }
+    }
+  }
+
+  // 2. No usable existing tab — create a temporary subscriptions tab.
+  const subUrl = 'https://www.youtube.com/feed/channels';
+  let tab;
+  try {
+    tab = await e.tabs.create({ url: subUrl, active: false });
+    activeAutoDiscoverTabId = tab.id;
+    console.log('[MyTube][diag] handleSyncSubscriptions: created temp tab id=' + tab.id);
+  } catch (err) {
+    console.error('[MyTube][diag] handleSyncSubscriptions: tab creation failed', err && err.message);
+    return { error: 'Could not open subscriptions tab: ' + (err && err.message ? err.message : String(err)) };
+  }
+
+  let channels = [];
+  let lastError = null;
+  const maxPolls = 60; // ~15 seconds at 250ms
+  try {
+    for (let p = 0; p < maxPolls; p++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      let updated;
+      try {
+        updated = await e.tabs.get(tab.id);
+      } catch (err) {
+        break; // tab gone
+      }
+      if (!updated || updated.status !== 'complete') continue;
+
+      try {
+        const result = await withTimeoutBg(
+          e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }),
+          5000,
+          'temp-tab discovery'
+        );
+        if (result && !result.error && result.channels) {
+          channels = result.channels;
+          console.log('[MyTube][diag] handleSyncSubscriptions: discovered ' +
+            channels.length + ' channels from temp tab ' + tab.id);
+          break;
+        }
+        lastError = result && result.error ? result.error : 'no channels returned';
+      } catch (err) {
+        lastError = err && err.message ? err.message : String(err);
+      }
+    }
+  } finally {
+    try {
+      await e.tabs.remove(tab.id);
+      console.log('[MyTube][diag] handleSyncSubscriptions: closed temp tab id=' + tab.id);
+      if (activeAutoDiscoverTabId === tab.id) activeAutoDiscoverTabId = null;
+    } catch (err) {
+      console.error('[MyTube][diag] handleSyncSubscriptions: tab close failed', tab.id, err && err.message);
+    }
+  }
+
+  if (channels.length) {
+    return { channels, mode };
+  }
+  return { error: lastError || 'No subscriptions discovered from temp tab' };
+}
+
 const e = ext();
 if (e && e.runtime && e.runtime.onInstalled) {
   e.runtime.onInstalled.addListener(async () => {
@@ -199,6 +297,12 @@ if (e && e.runtime && e.runtime.onMessage) {
         activeAutoDiscoverTabId = null;
       }
       sendResponse({ ok: true });
+      return true;
+    }
+    if (msg && msg.type === 'mytube-sync-subscriptions') {
+      handleSyncSubscriptions(msg).then((result) => {
+        try { sendResponse(result); } catch (err) { console.error('sync-subscriptions response', err); }
+      });
       return true;
     }
     return false;
