@@ -8,6 +8,7 @@ if ($IsMyTube) {
         'manifest.json',
         'dashboard.html',
         'build\background.js',
+        'build\dashboard.js',
         'build\content.js',
         'build\content.css',
         'build\storage.js',
@@ -52,16 +53,43 @@ try {
         Copy-Item -Path $SourcePath -Destination $DestinationPath -Recurse -Force
     }
 
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     if (Test-Path $ZipPath) {
         Remove-Item -LiteralPath $ZipPath -Force
     }
-    [System.IO.Compression.ZipFile]::CreateFromDirectory(
-        $StagingDir,
+
+    $FileStream = [System.IO.File]::Open(
         $ZipPath,
-        [System.IO.Compression.CompressionLevel]::Optimal,
-        $false
+        [System.IO.FileMode]::CreateNew,
+        [System.IO.FileAccess]::ReadWrite,
+        [System.IO.FileShare]::None
     )
+    try {
+        $Archive = [System.IO.Compression.ZipArchive]::new(
+            $FileStream,
+            [System.IO.Compression.ZipArchiveMode]::Create,
+            $false
+        )
+        try {
+            foreach ($File in Get-ChildItem -LiteralPath $StagingDir -File -Recurse) {
+                $EntryName = $File.FullName.Substring($StagingDir.Length + 1).Replace('\', '/')
+                $Entry = $Archive.CreateEntry($EntryName, [System.IO.Compression.CompressionLevel]::Optimal)
+                $InputStream = $File.OpenRead()
+                $OutputStream = $Entry.Open()
+                try {
+                    $InputStream.CopyTo($OutputStream)
+                } finally {
+                    $OutputStream.Dispose()
+                    $InputStream.Dispose()
+                }
+            }
+        } finally {
+            $Archive.Dispose()
+        }
+    } finally {
+        $FileStream.Dispose()
+    }
 
     $Archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
@@ -69,8 +97,11 @@ try {
         if ($EntryNames -notcontains 'manifest.json') {
             throw 'The ZIP does not contain manifest.json at its root.'
         }
-        if (@($EntryNames | Where-Object { $_ -match '(^|/)META-INF/' -or $_ -match '\.zip$' }).Count -gt 0) {
-            throw 'The ZIP contains a disallowed META-INF entry or nested ZIP.'
+        if (@($EntryNames | Where-Object { $_ -match '\\' -or $_ -match '(^|/)META-INF/' -or $_ -match '\.zip$' }).Count -gt 0) {
+            throw 'The ZIP contains a backslash path, META-INF entry, or nested ZIP.'
+        }
+        if ($IsMyTube -and $EntryNames -notcontains 'build/dashboard.js') {
+            throw 'The ZIP does not contain the external dashboard module.'
         }
     } finally {
         $Archive.Dispose()
