@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MyTube Groups</title>
+  <title>TubeNexus AI</title>
   <link rel="stylesheet" href="build/dashboard.css">
 </head>
 <body>
@@ -16,8 +16,8 @@
           <svg viewBox="0 0 24 24" class="ico"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
         </span>
         <span class="brand-text">
-          <strong>MyTube</strong>
-          <small>Groups</small>
+          <strong>TubeNexus</strong>
+          <small>AI</small>
         </span>
       </div>
 
@@ -40,6 +40,10 @@
         <button class="nav-item" id="navBackup" type="button" data-view="backup">
           <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
           <span class="nav-label">Backup</span>
+        </button>
+        <button class="nav-item" id="navAI" type="button" data-view="ai">
+          <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 2L15 8h6l-6 6L3 8h6z"/><path d="M12 14V6"/><circle cx="12" cy="8" r="1"/></svg>
+          <span class="nav-label">AI Intelligence</span>
         </button>
       </nav>
 
@@ -283,6 +287,124 @@
               </div>
             </section>
           </div>
+        </section>
+
+        <!-- ============ AI INTELLIGENCE CENTER ============ -->
+        <section class="view" id="view-ai" data-view="ai" aria-labelledby="aiTitle" hidden>
+          <header class="view-head">
+            <div>
+              <h1 id="aiTitle">AI Intelligence Center</h1>
+              <p class="view-sub">Optional AI categorization powered by Google Gemini. Bring your own API key. Nothing is sent without your consent.</p>
+            </div>
+          </header>
+
+          <!-- API key settings -->
+          <section class="panel card">
+            <h2>Gemini API Settings</h2>
+            <p class="card-body">Configure your own Google Gemini API key. Keys are stored locally in this browser only and never uploaded.</p>
+            <div class="field-row">
+              <label class="field">
+                <span>API provider</span>
+                <select id="aiProvider" aria-label="AI provider">
+                  <option value="gemini">Google Gemini</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Model</span>
+                <select id="aiModel" aria-label="Gemini model">
+                  <option value="">Loading models…</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-row">
+              <label class="field masked">
+                <span>API key</span>
+                <input type="password" id="aiApiKey" placeholder="sk-…" autocomplete="off" aria-label="Gemini API key" title="Stored locally only">
+                <button class="btn ghost" id="btnToggleMask" type="button" title="Show/hide key">👁</button>
+              </label>
+            </div>
+            <div class="ai-actions">
+              <button class="btn ghost" id="btnTestConnection" type="button">Test connection</button>
+              <button class="btn ghost" id="btnClearKey" type="button">Clear key</button>
+            </div>
+            <div class="ai-hint" id="aiHint" hidden>
+              <span class="status dot"></span><span id="aiStatusText"></span>
+            </div>
+          </section>
+
+          <!-- Consent notice -->
+          <section class="panel card">
+            <h2>Consent</h2>
+            <p class="card-body">AI categorization sends only public channel metadata (title, handle, URL) to Google Gemini. Your account credentials, watch history, and private data are never sent. You must approve any suggested changes before they are applied.</p>
+            <div class="ai-actions">
+              <label class="checkbox">
+                <input type="checkbox" id="aiConsent"> I consent to sending public channel metadata to Gemini for categorization.
+              </label>
+            </div>
+          </section>
+
+          <!-- Categorization controls -->
+          <section class="panel card">
+            <h2>Auto Categorize Channels</h2>
+            <p class="card-body">Generate AI categories, smart tags, and nested group suggestions for your channels.</p>
+            <div class="field-row">
+              <label class="field">
+                <span>Language</span>
+                <select id="aiLang" aria-label="Classification language">
+                  <option value="en">English</option>
+                  <option value="ta">Tamil</option>
+                  <option value="si">Sinhala</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Batch size</span>
+                <select id="aiBatchSize" aria-label="Batch size">
+                  <option value="10">10 channels</option>
+                  <option value="25" selected>25 channels</option>
+                  <option value="50">50 channels</option>
+                  <option value="100">100 channels</option>
+                </select>
+              </label>
+            </div>
+            <div class="field">
+              <span>Custom categorization instructions (optional)</span>
+              <textarea id="aiInstructions" rows="3" placeholder="e.g. Prioritize technical channels, group by topic…"></textarea>
+            </div>
+            <div class="ai-actions">
+              <button class="btn primary" id="btnAutoCategorize" type="button" disabled>Auto Categorize Channels</button>
+              <button class="btn ghost" id="btnCancelAI" type="button" hidden>Cancel</button>
+            </div>
+            <div class="sync-status" id="aiProgress" hidden>
+              <span id="aiProgressIcon" aria-hidden="true">⟳</span>
+              <span id="aiProgressText">Categorizing…</span>
+            </div>
+          </section>
+
+          <!-- Preview and approval -->
+          <section class="panel card">
+            <h2>Classification Preview</h2>
+            <p class="card-body">Review AI suggestions before applying. Select which channels to approve.</p>
+            <div class="field">
+              <span>Uncategorized / changed channels</span>
+              <span id="aiPendingCount" class="badge">0</span>
+            </div>
+            <div id="aiPreviewList" class="preview-list"></div>
+            <div class="ai-actions" id="aiApproveActions" hidden>
+              <button class="btn primary" id="btnApproveSelected" type="button">Apply Selected</button>
+              <button class="btn ghost" id="btnDismissAll" type="button">Dismiss All</button>
+            </div>
+          </section>
+
+          <!-- Usage info -->
+          <section class="panel card">
+            <h2>API Usage</h2>
+            <div class="stat-list">
+              <div><dt>Classifications cached</dt><dd id="aiCacheCount">0</dd></div>
+              <div><dt>Channels categorized</dt><dd id="aiCategorizedCount">0</dd></div>
+              <div><dt>Local fallback</dt><dd id="aiFallbackCount">0</dd></div>
+            </div>
+            <p class="card-body">Cached classifications are reused for unchanged channels to avoid unnecessary API calls.</p>
+          </section>
         </section>
 
       </main>

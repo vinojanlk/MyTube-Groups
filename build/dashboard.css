@@ -1,4 +1,4 @@
-/* dashboard.css - MyTube Groups management dashboard
+/* dashboard.css - TubeNexus AI management dashboard
    Original stylesheet. Graphite surfaces, violet/cyan accents, CSS-only motion. */
 
 :root {
@@ -608,3 +608,33 @@ dialog.modal.wide { width: min(560px, calc(100vw - 32px)); }
   .topbar { padding: 0 14px; }
   .topbar-meta { display: none; }
 }
+
+/* ---------- AI Intelligence Center ---------- */
+.field-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.ai-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ai-hint { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--text-dim); }
+.ai-hint .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); }
+.ai-hint.rejected .dot { background: var(--danger); }
+
+.masked { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.masked input[type="password"], .masked input[type="text"] { padding-right: 34px; }
+.masked .btn.ghost { padding: 2px 8px; font-size: 14px; line-height: 1; }
+
+.checkbox { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.checkbox input { margin-top: 3px; }
+
+.ai-card { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 8px; background: var(--surface-2); }
+.ai-card-head { display: flex; align-items: flex-start; gap: 8px; }
+.ai-card-info { flex: 1; min-width: 0; }
+.ai-card-info strong { display: block; color: var(--text); font-size: 13px; }
+.ai-sub { font-size: 11px; color: var(--text-mute); }
+.ai-card-meta { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ai-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-mute); }
+.ai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+.ai-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; background: var(--surface-3); color: var(--text-dim); border: 1px solid transparent; }
+.preview-list { display: flex; flex-direction: column; gap: 6px; }
+.badge { display: inline-block; font-size: 12px; font-variant-numeric: tabular-nums; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); color: var(--text-dim); }
+
+.ai-card input[type="checkbox"] { margin-top: 2px; flex: 0 0 auto; }
+
+.sync-status { font-size: 12px; }

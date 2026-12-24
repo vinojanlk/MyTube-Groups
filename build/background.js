@@ -1,4 +1,4 @@
-// background.js - Service worker / event page for MyTube Groups
+// background.js - Service worker / event page for TubeNexus AI
 // Uses the shared storage.js architecture (chrome/browser fallback). No undefined refs.
 
 import { initStorage, loadData, saveData, getAllChannels, getSettings } from './storage.js';
@@ -81,7 +81,7 @@ async function fetchAllFeeds() {
 
 async function performHealthCheck() {
   const channels = await getAllChannels().catch(() => ({}));
-  console.log('MyTube Groups health:', {
+  console.log('TubeNexus AI health:', {
     timestamp: Date.now(),
     channelCount: Object.keys(channels).length,
     version: manifestVersion()

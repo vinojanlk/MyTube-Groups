@@ -1,4 +1,4 @@
-/* core.js - Shared pure logic for MyTube Groups (UMD: works in browser, content scripts, Node tests) */
+/* core.js - Shared pure logic for TubeNexus AI (UMD: works in browser, content scripts, Node tests) */
 (function (root, factory) {
   const api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -222,7 +222,7 @@
     buildShell() {
       const shell = h('div', { class: 'mtg-shell' });
       const bar = h('div', { class: 'mtg-bar' });
-      const brand = h('div', { class: 'mtg-brand', html: ICON.folder + '<span>MyTube Groups</span>' });
+      const brand = h('div', { class: 'mtg-brand', html: ICON.folder + '<span>TubeNexus AI</span>' });
       const title = h('span', { class: 'mtg-title', text: 'Subscription Manager' });
       const close = h('button', { class: 'mtg-btn-close', 'aria-label': 'Close manager', title: 'Close', html: ICON.close });
       bar.appendChild(brand);
@@ -745,7 +745,7 @@
       if (!data) return;
       const ch = data.channels[channelId];
       if (!ch) return;
-      const ok = confirm('Unsubscribe from "' + ch.title + '"? This only removes the channel from your local MyTube Groups records (it does not unsubscribe on YouTube).');
+      const ok = confirm('Unsubscribe from "' + ch.title + '"? This only removes the channel from your local TubeNexus AI records (it does not unsubscribe on YouTube).');
       if (!ok) return;
       try {
         await this.mutate((d) => Core.removeChannel(d, channelId));

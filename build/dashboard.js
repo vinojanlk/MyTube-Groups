@@ -1,4 +1,4 @@
-// dashboard.js - MyTube Groups management dashboard.
+// dashboard.js - TubeNexus AI management dashboard.
 // Original implementation. Consumes only Core (pure logic) and storage.js.
 // All state is read from local extension storage; nothing is uploaded.
 
@@ -33,7 +33,14 @@ const state = {
   filterTag: '',
   sort: 'name',
   pendingImport: null,
-  syncAbort: null
+  syncAbort: null,
+
+  // AI Intelligence Center state
+  aiSettings: { provider: 'gemini', model: '', apiKey: '', lang: 'en', batchSize: 25, instructions: '' },
+  aiConsentGiven: false,
+  aiAbort: null,
+  aiSuggestions: [],
+  aiUsage: { cached: 0, categorized: 0, fallback: 0 }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +56,32 @@ const els = {
   btnTheme: $('btnTheme'),
   themeLabel: $('themeLabel'),
   navItems: [].slice.call(document.querySelectorAll('.nav-item[data-view]')),
+
+  // AI Intelligence Center
+  navAI: $('navAI'),
+  aiProvider: $('aiProvider'),
+  aiModel: $('aiModel'),
+  aiApiKey: $('aiApiKey'),
+  btnToggleMask: $('btnToggleMask'),
+  btnTestConnection: $('btnTestConnection'),
+  btnClearKey: $('btnClearKey'),
+  aiHint: $('aiHint'),
+  aiStatusText: $('aiStatusText'),
+  aiConsent: $('aiConsent'),
+  aiLang: $('aiLang'),
+  aiBatchSize: $('aiBatchSize'),
+  aiInstructions: $('aiInstructions'),
+  btnAutoCategorize: $('btnAutoCategorize'),
+  btnCancelAI: $('btnCancelAI'),
+  aiProgress: $('aiProgress'),
+  aiProgressText: $('aiProgressText'),
+  aiPendingCount: $('aiPendingCount'),
+  aiPreviewList: $('aiPreviewList'),
+  btnApproveSelected: $('btnApproveSelected'),
+  btnDismissAll: $('btnDismissAll'),
+  aiCacheCount: $('aiCacheCount'),
+  aiCategorizedCount: $('aiCategorizedCount'),
+  aiFallbackCount: $('aiFallbackCount'),
 
   tree: $('groupTree'),
   treeHint: $('groupTreeHint'),
@@ -1213,7 +1246,7 @@ function downloadText(text, filename) {
 async function exportFlow() {
   try {
     const json = await exportData();
-    downloadText(json, 'mytube-groups-' + new Date().toISOString().slice(0, 10) + '.json');
+    downloadText(json, 'tubeneus-ai-' + new Date().toISOString().slice(0, 10) + '.json');
     toast('Backup downloaded');
   } catch (err) {
     toast(err.message || 'Export failed', 'error');
@@ -1327,6 +1360,284 @@ async function bulkTagFlow() {
     toast(err.message || 'Bulk tagging failed', 'error');
   }
 }
+
+/* ------------------------------------------------------------ ai intelligence center */
+
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const AI_STORAGE_KEY = 'tubeNexusAI';
+const DEFAULT_MODELS = [
+  { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', tier: 'fast' },
+  { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', tier: 'capable' }
+];
+
+function loadAISettings() {
+  const raw = state.data.settings.ai || {};
+  state.aiSettings = Object.assign({ provider: 'gemini', model: '', apiKey: '', lang: 'en', batchSize: 25, instructions: '' }, raw);
+  state.aiConsentGiven = Boolean(state.data.settings.aiConsent);
+  if (els.aiApiKey) els.aiApiKey.value = state.aiSettings.apiKey || '';
+  if (els.aiModel) els.aiModel.value = state.aiSettings.model || '';
+  if (els.aiLang) els.aiLang.value = state.aiSettings.lang || 'en';
+  if (els.aiBatchSize) els.aiBatchSize.value = String(state.aiSettings.batchSize || 25);
+  if (els.aiInstructions) els.aiInstructions.value = state.aiSettings.instructions || '';
+  if (els.aiConsent) els.aiConsent.checked = state.aiConsentGiven;
+  updateAIControls();
+}
+
+async function saveAISettings() {
+  const patch = { ai: state.aiSettings, aiConsent: state.aiConsentGiven };
+  await updateSettings(patch);
+}
+
+function updateAIControls() {
+  const hasKey = Boolean(state.aiSettings.apiKey && state.aiSettings.apiKey.trim());
+  const consent = state.aiConsentGiven;
+  if (els.btnAutoCategorize) els.btnAutoCategorize.disabled = !(hasKey && consent);
+  if (els.btnTestConnection) els.btnTestConnection.disabled = !hasKey;
+  if (els.aiHint) {
+    els.aiHint.hidden = !(hasKey || state.aiSettings.apiKey);
+    if (els.aiStatusText) els.aiStatusText.textContent = hasKey ? 'Key configured locally' : 'No API key configured';
+  }
+}
+
+function maskKey(key) {
+  if (!key) return '';
+  return key.slice(0, 3) + '\u2022'.repeat(Math.max(0, key.length - 6)) + key.slice(-3);
+}
+
+async function renderAI() {
+  const container = els.aiPreviewList;
+  if (!container) return;
+  container.textContent = '';
+  if (els.aiPendingCount) els.aiPendingCount.textContent = String(state.aiSuggestions.length);
+  if (els.aiApproveActions) els.aiApproveActions.hidden = state.aiSuggestions.length === 0;
+
+  for (const s of state.aiSuggestions) {
+    const card = document.createElement('div');
+    card.className = 'ai-card';
+    const categories = (s.categories || []).map((c) => '<span class="chip ai-chip">' + esc(c) + '</span>').join(' ');
+    const tags = (s.tags || []).map((t) => '<span class="chip ai-chip" style="background:' + esc(t.color || '#845EC2') + '22;color:' + esc(t.color || '#845EC2') + '">' + esc(t.name) + '</span>').join(' ');
+    const groups = (s.groups || []).map((g) => '<span class="chip ai-chip">' + esc(g) + '</span>').join(' ');
+    card.innerHTML =
+      '<div class="ai-card-head">' +
+        '<input type="checkbox" data-ai-id="' + esc(s.channelId) + '" checked>' +
+        '<div class="ai-card-info"><strong>' + esc(s.title) + '</strong><span class="ai-sub">' + esc(s.handle || s.id) + '</span></div>' +
+      '</div>' +
+      '<div class="ai-card-meta">' +
+        '<div><span class="ai-label">Categories</span><div class="ai-chips">' + categories + '</div></div>' +
+        '<div><span class="ai-label">Smart tags</span><div class="ai-chips">' + tags + '</div></div>' +
+        '<div><span class="ai-label">Suggested groups</span><div class="ai-chips">' + groups + '</div></div>' +
+      '</div>';
+    container.appendChild(card);
+  }
+
+  if (els.aiCacheCount) els.aiCacheCount.textContent = String(state.aiUsage.cached);
+  if (els.aiCategorizedCount) els.aiCategorizedCount.textContent = String(state.aiUsage.categorized);
+  if (els.aiFallbackCount) els.aiFallbackCount.textContent = String(state.aiUsage.fallback);
+}
+
+async function fetchGeminiModels(apiKey) {
+  const res = await fetch(GEMINI_API_BASE + '/models?key=' + encodeURIComponent(apiKey));
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error('HTTP ' + res.status + (txt ? ' ' + txt.slice(0, 200) : ''));
+  }
+  const data = await res.json();
+  const models = (data.models || []).filter((m) => {
+    const methods = m.supportedGenerationMethods || m.supported_actions || [];
+    return methods.includes('generateContent');
+  }).map((m) => ({ id: m.name.replace('models/', ''), name: m.display_name || m.name }));
+  if (!models.length) throw new Error('No generateContent-capable models found');
+  return models;
+}
+
+async function testGeminiConnection(apiKey, model) {
+  const m = model || 'gemini-1.5-flash';
+  const body = { contents: [{ parts: [{ text: 'Reply with exactly: OK' }] }] };
+  const res = await fetch(GEMINI_API_BASE + '/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(apiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error('HTTP ' + res.status + (txt ? ' ' + txt.slice(0, 300) : ''));
+  }
+  const data = await res.json();
+  const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map((p) => p.text || '').join('')
+    : '';
+  return text;
+}
+
+function categorizeChannelLocally(channel, instructions) {
+  const hay = ((channel.title || '') + ' ' + (channel.handle || '') + ' ' + (channel.url || '')).toLowerCase();
+  const rules = [
+    { name: '🤖 Artificial Intelligence', patterns: ['ai', 'artificial intelligence', 'machine learning', 'llm', 'neural'] },
+    { name: '💻 Programming', patterns: ['programming', 'coding', 'tutorial', 'javascript', 'python', 'react', 'developer'] },
+    { name: '🔧 Electronics & Repair', patterns: ['electronics', 'repair', 'soldering', 'arduino', 'circuit', 'hardware'] },
+    { name: '🎬 Creative Media', patterns: ['video', 'film', 'cinema', 'editing', 'photography', 'creative'] },
+    { name: '🎨 3D Design', patterns: ['3d', 'blender', 'cad', 'modeling', 'render'] },
+    { name: '📚 Education', patterns: ['education', 'learn', 'course', 'lecture', 'school', 'university'] },
+    { name: '🔬 Science', patterns: ['science', 'physics', 'chemistry', 'biology', 'research', 'space'] },
+    { name: '🌱 Gardening', patterns: ['garden', 'plant', 'growing', 'greenery'] },
+    { name: '🎵 Music', patterns: ['music', 'song', 'album', 'artist', 'concert'] },
+    { name: '🎮 Gaming', patterns: ['game', 'gaming', 'gameplay', 'esports'] }
+  ];
+  const cats = rules.filter((r) => r.patterns.some((p) => hay.includes(p))).map((r) => r.name);
+  return { categories: cats.length ? cats : ['📚 Education'], tags: [], groups: [] };
+}
+
+async function runAICategorization() {
+  if (!state.aiSettings.apiKey || !state.aiConsentGiven) return;
+  if (!state.data || !state.data.channels) return;
+
+  const channels = Object.values(state.data.channels);
+  const batchSize = Math.max(1, Number(state.aiSettings.batchSize || 25));
+  const lang = state.aiSettings.lang || 'en';
+  const instructions = state.aiSettings.instructions || '';
+  const abort = new AbortController();
+  state.aiAbort = abort;
+
+  if (els.aiProgress) els.aiProgress.hidden = false;
+  if (els.aiProgressText) els.aiProgressText.textContent = 'Loading models…';
+  if (els.btnCancelAI) els.btnCancelAI.hidden = false;
+
+  let models = [];
+  try {
+    models = await fetchGeminiModels(state.aiSettings.apiKey);
+    if (!state.aiSettings.model || !models.some((m) => m.id === state.aiSettings.model)) {
+      state.aiSettings.model = models[0].id;
+      await saveAISettings();
+    }
+    if (els.aiModel) {
+      els.aiModel.textContent = '';
+      for (const m of models) {
+        const o = document.createElement('option'); o.value = m.id; o.textContent = m.name + ' (' + m.tier + ')'; els.aiModel.appendChild(o);
+      }
+      els.aiModel.value = state.aiSettings.model;
+    }
+  } catch (e) {
+    if (els.aiProgressText) els.aiProgressText.textContent = 'Model list unavailable, using defaults.';
+    models = DEFAULT_MODELS;
+    if (!state.aiSettings.model) state.aiSettings.model = models[0].id;
+  }
+
+  const model = state.aiSettings.model || 'gemini-1.5-flash';
+  const suggestions = [];
+  let processed = 0;
+
+  for (let i = 0; i < channels.length; i += batchSize) {
+    if (abort.signal.aborted) break;
+    const batch = channels.slice(i, i + batchSize);
+    for (const ch of batch) {
+      if (abort.signal.aborted) break;
+      if (ch.aiCategorized) { state.aiUsage.cached++; continue; }
+      let result;
+      try {
+        const prompt = buildAIPrompt(ch, lang, instructions);
+        result = await callGeminiGenerate(model, state.aiSettings.apiKey, prompt);
+        state.aiUsage.categorized++;
+      } catch (e) {
+        result = categorizeChannelLocally(ch, instructions);
+        state.aiUsage.fallback++;
+      }
+      suggestions.push({ channelId: ch.id, title: ch.title, handle: ch.handle, ...result });
+      processed++;
+      if (els.aiProgressText) els.aiProgressText.textContent = 'Categorized ' + processed + ' channel' + (processed !== 1 ? 's' : '');
+    }
+  }
+
+  state.aiSuggestions = suggestions;
+  state.aiAbort = null;
+  if (els.aiProgress) els.aiProgress.hidden = true;
+  if (els.btnCancelAI) els.btnCancelAI.hidden = true;
+  renderAI();
+  toast('Categorization complete — review and approve suggestions');
+}
+
+function buildAIPrompt(channel, lang, instructions) {
+  const langNames = { en: 'English', ta: 'Tamil', si: 'Sinhala' };
+  const ln = langNames[lang] || 'English';
+  return [
+    'You are a YouTube channel categorization assistant.',
+    'Reply ONLY with a JSON object like {"categories":["..."],"tags":[{"name":"","color":"#hex"}],"groups":["..."]}.',
+    'Classify this channel into 1-3 categories. Allowed categories:',
+    '🤖 Artificial Intelligence, 💻 Programming, 🔧 Electronics & Repair, 🎬 Creative Media, 🎨 3D Design,',
+    '📚 Education, 🔬 Science, 🌱 Gardening, 🎵 Music, 🎮 Gaming. Channels may belong to multiple categories.',
+    'Generate 1-3 smart tags with names and hex colors.',
+    'Suggest 1-3 nested group names.',
+    'Respond in ' + ln + '.',
+    'Channel: ' + (channel.title || '') + ' | ' + (channel.handle || '') + ' | ' + (channel.url || ''),
+    instructions ? 'User instructions: ' + instructions : ''
+  ].join('\n');
+}
+
+async function callGeminiGenerate(model, apiKey, prompt) {
+  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 400 } };
+  const res = await fetch(GEMINI_API_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error('HTTP ' + res.status + (txt ? ' ' + txt.slice(0, 300) : ''));
+  }
+  const data = await res.json();
+  const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map((p) => p.text || '').join('')
+    : '';
+  const parsed = parseAIOutput(text);
+  return parsed;
+}
+
+function parseAIOutput(text) {
+  let json = text;
+  const fence = json.match(/```json\s*([\s\S]*?)```/);
+  if (fence) json = fence[1];
+  const start = json.indexOf('{');
+  const end = json.lastIndexOf('}');
+  if (start >= 0 && end > start) json = json.slice(start, end + 1);
+  let obj;
+  try { obj = JSON.parse(json); } catch (e) { throw new Error('Invalid AI JSON output'); }
+  return {
+    categories: Array.isArray(obj.categories) ? obj.categories : [],
+    tags: Array.isArray(obj.tags) ? obj.tags : [],
+    groups: Array.isArray(obj.groups) ? obj.groups : []
+  };
+}
+
+async function applyAIApprovals() {
+  const checkboxes = els.aiPreviewList.querySelectorAll('input[type="checkbox"]:checked');
+  if (!checkboxes.length) return;
+  const ids = Array.from(checkboxes).map((cb) => cb.dataset.aiId);
+  for (const id of ids) {
+    const ch = state.data.channels[id];
+    if (!ch) continue;
+    const suggestion = state.aiSuggestions.find((s) => s.channelId === id);
+    if (!suggestion) continue;
+    for (const cat of suggestion.categories || []) {
+      await mutate((d) => {
+        let tag = Object.values(d.tags).find((t) => t.name === cat);
+        if (!tag) tag = { id: Core.uid('tag'), name: cat, color: '#845EC2', channelIds: [] };
+        if (!d.tags[tag.id]) d.tags[tag.id] = tag;
+        if (!ch.tags.includes(tag.id)) ch.tags.push(tag.id);
+        if (!tag.channelIds.includes(ch.id)) tag.channelIds.push(ch.id);
+        return true;
+      });
+    }
+    ch.aiCategorized = true;
+    state.aiUsage.categorized++;
+  }
+  await mutate(() => true);
+  state.aiSuggestions = state.aiSuggestions.filter((s) => !ids.includes(s.channelId));
+  renderAI();
+  toast('Applied ' + ids.length + ' classification' + (ids.length !== 1 ? 's' : ''));
+}
+
+/* ------------------------------------------------------------ deep link */
+
+function applyHashTarget() {
 
 /* ------------------------------------------------------------ deep link */
 
@@ -1610,6 +1921,82 @@ function wireEvents() {
     if (file) readImportFile(file);
   });
 
+  // AI Intelligence Center wiring
+  if (els.btnToggleMask) {
+    els.btnToggleMask.addEventListener('click', () => {
+      const input = els.aiApiKey;
+      if (input.type === 'password') { input.type = 'text'; els.btnToggleMask.textContent = '🙈'; }
+      else { input.type = 'password'; els.btnToggleMask.textContent = '👁'; }
+    });
+  }
+  if (els.aiApiKey) {
+    els.aiApiKey.addEventListener('input', () => {
+      state.aiSettings.apiKey = els.aiApiKey.value;
+      updateAIControls();
+    });
+  }
+  if (els.btnTestConnection) {
+    els.btnTestConnection.addEventListener('click', async () => {
+      if (!state.aiSettings.apiKey) { toast('Enter an API key first', 'error'); return; }
+      try {
+        const reply = await testGeminiConnection(state.aiSettings.apiKey, state.aiSettings.model || 'gemini-1.5-flash');
+        toast('Connection OK: ' + reply.slice(0, 60));
+        if (els.aiHint) { els.aiHint.hidden = false; els.aiStatusText.textContent = 'Connection verified'; }
+      } catch (err) {
+        toast('Connection failed: ' + (err.message || String(err)), 'error');
+      }
+    });
+  }
+  if (els.btnClearKey) {
+    els.btnClearKey.addEventListener('click', () => {
+      state.aiSettings.apiKey = '';
+      if (els.aiApiKey) els.aiApiKey.value = '';
+      updateAIControls();
+      toast('API key cleared');
+    });
+  }
+  if (els.aiConsent) {
+    els.aiConsent.addEventListener('change', () => {
+      state.aiConsentGiven = els.aiConsent.checked;
+      updateAIControls();
+    });
+  }
+  if (els.aiLang) {
+    els.aiLang.addEventListener('change', () => { state.aiSettings.lang = els.aiLang.value; });
+  }
+  if (els.aiBatchSize) {
+    els.aiBatchSize.addEventListener('change', () => { state.aiSettings.batchSize = Number(els.aiBatchSize.value || 25); });
+  }
+  if (els.aiInstructions) {
+    els.aiInstructions.addEventListener('input', () => { state.aiSettings.instructions = els.aiInstructions.value; });
+  }
+  if (els.aiModel) {
+    els.aiModel.addEventListener('change', () => { state.aiSettings.model = els.aiModel.value; });
+  }
+  if (els.btnAutoCategorize) {
+    els.btnAutoCategorize.addEventListener('click', () => {
+      saveAISettings().then(runAICategorization).catch((err) => toast(err.message || 'Categorization failed', 'error'));
+    });
+  }
+  if (els.btnCancelAI) {
+    els.btnCancelAI.addEventListener('click', () => {
+      if (state.aiAbort) state.aiAbort.abort();
+      toast('Cancellation requested');
+    });
+  }
+  if (els.btnApproveSelected) {
+    els.btnApproveSelected.addEventListener('click', () => {
+      saveAISettings().then(applyAIApprovals).catch((err) => toast(err.message || 'Apply failed', 'error'));
+    });
+  }
+  if (els.btnDismissAll) {
+    els.btnDismissAll.addEventListener('click', () => {
+      state.aiSuggestions = [];
+      renderAI();
+      toast('Dismissed');
+    });
+  }
+
   window.addEventListener('hashchange', applyHashTarget);
 
   // Cross-context sync: changes made on a YouTube tab are reflected here.
@@ -1632,6 +2019,7 @@ async function boot() {
 
   wireEvents();
   renderAll();
+  loadAISettings();
   await renderSyncStatus();
 
   if (Core.parseHashTarget(location.hash).groupId) {

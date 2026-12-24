@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "MyTube Groups",
-  "short_name": "MyTube Groups",
+  "name": "TubeNexus AI",
+  "short_name": "TubeNexus AI",
   "description": "Organize YouTube subscriptions locally with no login, no server, and no paywall",
   "version": "1.0.0",
   "permissions": [
@@ -51,6 +51,6 @@
   },
   "action": {
     "default_popup": "dashboard.html",
-    "default_title": "MyTube Groups"
+    "default_title": "TubeNexus AI"
   }
 }

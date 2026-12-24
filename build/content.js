@@ -1,4 +1,4 @@
-// content.js - Native YouTube integration for MyTube Groups (original implementation)
+// content.js - Native YouTube integration for TubeNexus AI (original implementation)
 // Uses globalThis.MyTubeCore (loaded just before this script) for all data logic.
 // Classic content script (no ES import) so it runs under MV3 + Firefox.
 // DIAG logging records initialization milestones (no credentials or private data).
@@ -168,7 +168,7 @@ function withTimeout(promise, ms, what) {
     const roots = Core.buildGroupTree(data.groups);
     const rows = Core.flattenTree(roots);
 
-    const section = h('div', { id: IDS.guide, class: 'mtg-guide', role: 'navigation', 'aria-label': 'MyTube Groups' });
+    const section = h('div', { id: IDS.guide, class: 'mtg-guide', role: 'navigation', 'aria-label': 'TubeNexus AI' });
     const header = h('div', { class: 'mtg-guide-header' }, [
       h('span', { class: 'mtg-guide-title', html: ICON.folder + '<span>Groups</span>' }),
       h('button', { class: 'mtg-icon-btn', 'aria-label': 'Create group', title: 'Create group', html: ICON.plus })
@@ -394,7 +394,7 @@ function withTimeout(promise, ms, what) {
       diag('renderTagsButton: no top bar mount found', { href: location.href });
       return;
     }
-    const btn = h('button', { id: IDS.tagsBtn, class: 'mtg-tags-btn', 'aria-label': 'Open MyTube Groups manager', title: 'MyTube Groups' },
+    const btn = h('button', { id: IDS.tagsBtn, class: 'mtg-tags-btn', 'aria-label': 'Open MyTube Groups manager', title: 'TubeNexus AI' },
       [h('span', { html: ICON.tags })]);
     btn.addEventListener('click', () => {
       openMyTubeWorkspace?.();
