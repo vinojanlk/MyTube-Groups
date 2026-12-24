@@ -1,11 +1,23 @@
 // content.js - Native YouTube integration for MyTube Groups (original implementation)
-// Uses window.MyTubeCore (loaded just before this script) for all data logic.
+// Uses globalThis.MyTubeCore (loaded just before this script) for all data logic.
 // Classic content script (no ES import) so it runs under MV3 + Firefox.
+// DIAG logging records initialization milestones (no credentials or private data).
 
 (function () {
   'use strict';
-  const Core = window.MyTubeCore;
+  // Use globalThis (not window) so Core is visible in Firefox's isolated
+  // content-script scope where `window` and `globalThis` can diverge.
+  const Core = globalThis.MyTubeCore;
+  const DIAG = true; // development diagnostics; no credentials or private data
+  function diag(...args) { if (DIAG) console.log('[MyTube][diag]', ...args); }
   if (!Core) { console.warn('[MyTube] core not loaded'); return; }
+
+  diag('content script initialized', {
+    browser: ext().name || 'unknown',
+    href: location.href,
+    coreLoaded: true,
+    discoveryLoaded: !!globalThis.MyTubeDiscovery
+  });
 
   const IDS = {
     guide: 'mytube-groups-guide',
@@ -105,12 +117,16 @@
   async function renderGuide() {
     if (document.getElementById(IDS.guide)) return; // duplicate guard
     const mount = findGuideMount();
-    if (!mount) return;
+    if (!mount) {
+      diag('renderGuide: no guide mount found', { href: location.href });
+      return;
+    }
     const data = await store.load();
     const section = buildGuideSection(data);
     // Insert at top of the guide content to feel native but non-destructive
     mount.insertBefore(section, mount.firstChild);
     if (!registry.claim('guide', section)) { /* keep DOM node anyway */ }
+    diag('renderGuide: sidebar mounted', { mountSelector: mount.tagName + '#' + (mount.id||'') });
   }
 
   function buildGuideSection(data) {
@@ -246,7 +262,10 @@
     if (document.getElementById(IDS.assignWrap)) return; // duplicate guard
     if (!Core.isChannelPageUrl(location.href)) return;
     const anchor = findSubscribeArea();
-    if (!anchor) return;
+    if (!anchor) {
+      diag('renderChannelAssign: no subscribe area found', { href: location.href });
+      return;
+    }
     const info = collectChannelSignals();
     if (!info || !info.id) return;
 
@@ -264,6 +283,7 @@
 
     // Place next to subscribe control without clipping
     anchor.insertAdjacentElement('afterend', wrap);
+    diag('renderChannelAssign: group assignment button mounted', { channelId: info.id });
   }
 
   async function openAssignMenu(info, btn) {
@@ -332,7 +352,10 @@
   function renderTagsButton() {
     if (document.getElementById(IDS.tagsBtn)) return; // duplicate guard
     const mount = findTopBarRight();
-    if (!mount) return;
+    if (!mount) {
+      diag('renderTagsButton: no top bar mount found', { href: location.href });
+      return;
+    }
     const btn = h('button', { id: IDS.tagsBtn, class: 'mtg-tags-btn', 'aria-label': 'Open MyTube Groups manager', title: 'MyTube Groups' },
       [h('span', { html: ICON.tags })]);
     btn.addEventListener('click', () => {
@@ -340,6 +363,7 @@
       catch (e) { window.open(ext().runtime.getURL('dashboard.html'), '_blank'); }
     });
     mount.insertBefore(btn, mount.firstChild);
+    diag('renderTagsButton: tags button mounted');
   }
 
   // ================= MOUNT / SPA =================
@@ -348,6 +372,9 @@
     await renderGuide();
     renderTagsButton();
     await renderChannelAssign();
+    diag('mountAll complete', { guide: !!document.getElementById(IDS.guide),
+      tagsBtn: !!document.getElementById(IDS.tagsBtn),
+      assignWrap: !!document.getElementById(IDS.assignWrap) });
   }
 
   function cleanupStale() {
@@ -377,6 +404,7 @@
   }
 
   function boot() {
+    diag('boot: starting content script', { readyState: document.readyState, href: location.href });
     mountAll().catch((e) => console.warn('[MyTube] mount', e));
     startObserver();
     try { const a = ext(); if (a.storage && a.storage.onChanged) {
@@ -398,6 +426,7 @@
   // --- Subscription discovery: responds to dashboard requests (page context) ---
   async function handleDiscoverSubscriptions() {
     const Discovery = globalThis.MyTubeDiscovery;
+    diag('handleDiscoverSubscriptions called', { discoveryLoaded: !!Discovery, url: location.href });
     if (!Discovery || !Discovery.isSubscriptionsPageUrl || !Discovery.scrollAndDiscover) {
       return { error: 'Discovery engine not loaded.' };
     }
@@ -421,13 +450,18 @@
     if (api && api.runtime && api.runtime.onMessage) {
       api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (msg && msg.type === 'mytube-discover-subscriptions') {
-          handleDiscoverSubscriptions().then((result) => sendResponse(result));
+          diag('runtime.onMessage: mytube-discover-subscriptions received');
+          handleDiscoverSubscriptions().then((result) => {
+            diag('runtime.onMessage: discovery complete', { channelCount: result.channels ? result.channels.length : 0 });
+            sendResponse(result);
+          });
           return true; // keep channel open for async response
         }
         return false;
       });
+      diag('runtime.onMessage listener registered');
     }
-  } catch (e) {}
+  } catch (e) { diag('runtime.onMessage registration failed', { message: e && e.message }); }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();

@@ -50,7 +50,7 @@ REQUIRED_FILES = [
 ]
 
 FIREFOX_BACKGROUND = {
-    "background": {"scripts": ["build/background.js"], "type": "module"},
+    "background": {"service_worker": "build/background.js", "type": "module"},
     "browser_specific_settings": {
         "gecko": {"id": "mytubegroups@vinojanlk.github.io", "strict_min_version": "109.0"}
     },

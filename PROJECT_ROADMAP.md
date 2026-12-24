@@ -18,7 +18,7 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `build/background.js` — repaired to import storage.js (no undefined `storage` refs); DOM-free RSS parsing; guarded listeners; `mytube-open-manager` handler.
 - [DONE] Automated tests: core + storage + background passing.
 - [DONE] `node --check` passes on all modified files.
-- [DONE] Firefox MV3 needs `background.scripts` + `type: module`; Chrome needs `background.service_worker`. Per-browser manifests generated at build time.
+- [DONE] Firefox background block now uses `service_worker` + `type: module` per browser (Firefox MV3 does NOT support `type: module` with legacy `background.scripts`). `scripts/pack.py` generates correct per-browser manifests: Chrome = `service_worker` only; Firefox = `service_worker` + `browser_specific_settings.gecko`.
 - [DONE] Rebuilt Chrome/Firefox ZIPs from the new manifests + trimmed payload (~38 KB each).
 
 ## Milestone 2 — Content script / YouTube integration
@@ -63,12 +63,17 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `tests/sync.test.mjs` — upsert new channels, update metadata, skip identical, dedupe, empty array, last sync info, error propagation, groups/tags preserved.
 - [DONE] `tests/integration.test.mjs` — complete sync flow (discover → dedupe → upsert → preserve groups/tags/settings), discovery URL forms, element dedup.
 - [DONE] 88 tests passing (68 original + 20 Phase 1/integration), 0 failed.
+- [DONE] 12 new Firefox compatibility tests (`tests/firefox-compat.test.js`) — service_worker background, globalThis Core lookup, browser||chrome fallback, async onMessage (return true), storage adapter promise+callback, pack.py allowlist includes dashboard.css/discovery.js/sync.js/dashboard.js.
 - [LIVE UNVERIFIED] Discovery requires real YouTube subscriptions page access — not yet verified in a live browser session (per user request, no Selenium retries).
 
-## Milestone 4 — Cross-browser QA (next)
+## Milestone 4 — Cross-browser QA
 - [AUTOMATED TESTS PASSED] 88/88 tests pass (core, storage, background, content, dashboard, packaging, integration). Zero failures.
+- [DONE] 12 new Firefox compatibility tests (`tests/firefox-compat.test.js`) — service_worker background, globalThis Core lookup, browser||chrome fallback, async onMessage (return true), storage adapter promise+callback, pack.py allowlist.
+- [DONE] Firefox manifest fixed: `background.service_worker` + `type: module` + `browser_specific_settings.gecko` (was invalid legacy `background.scripts` + `type: module`).
+- [DONE] `build/content.js`: `globalThis.MyTubeCore` lookup instead of `window.MyTubeCore` (Firefox isolated content-script scope); `diag()` development logging added at boot, mount, guide/tags/assign mounting, discovery, and runtime.onMessage registration.
+- [DONE] Both ZIPs rebuilt via `scripts/pack.py`: Chrome 44,098 B / Firefox 44,166 B (14 entries each, validated).
 - [VISUAL RENDERING VERIFIED] Chrome dashboard UI loads and renders via file:// — groups tab, channels section, branding all visible.
-- [LIVE FUNCTIONALITY UNVERIFIED] YouTube integration not yet confirmed in a real browser. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual verification via unpacked extension load in chrome://extensions.
+- [LIVE FUNCTIONALITY UNVERIFIED] YouTube integration not yet confirmed in a real browser. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual verification via unpacked extension load in chrome://extensions (Chrome) and about:debugging (Firefox).
 - [TODO] Load unpacked in chrome://extensions (zero errors).
 - [TODO] Load in about:debugging (Firefox).
 - [TODO] Verify persistence after reload and SPA navigation in a real browser (no duplicate/removed controls).
