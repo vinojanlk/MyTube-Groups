@@ -47,10 +47,12 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `tests/packaging.test.js` — pack.py/PowerShell delegation, allowlist entries for both ZIPs, per-browser manifest background blocks, host URLs out of permissions.
 - [DONE] All 123 tests passing (M0–M3 + Phase 1 + Problem 1–3 fixes), 0 failed.
   - Problem 1: Duplicate Groups Sidebar — fixed in `build/content.js` (`mountingGuide` mutex, `cleanupDuplicates()`, `lastMountKey` page-key guard).
-  - Problem 2: Automatic Subscription Discovery — one-click sync from any YouTube page via temp inactive tab + user consent (`mytube-set-auto-discovery-consent`).
-  - Problem 3: Slow Synchronization — Quick Sync / Full Sync, batched writes (batch 50, delay 100ms), `syncedCache`, progress reporting, Cancel (AbortSignal).
+  - Problem 2: Automatic Subscription Discovery — one-click sync from any YouTube page via temp inactive tab + user consent (`mytube-set-auto-discovery-consent`). Temp-tab creation moved from `content.js` (invalid in content scripts) to `build/background.js` (`mytube-auto-discover` handler).
+  - Problem 3: Slow Synchronization — Quick Sync / Full Sync, batched writes (batch 50, delay 100ms), `syncedCache`, progress reporting, Cancel (AbortSignal). Abort signal now wired from `cancelSyncFlow()` → `mytube-abort-discovery` message → `discoveryAbortController` in `content.js`, stopping `scrollAndDiscover` mid-scroll.
+  - [FIXED] Defect 1 (audit Point 4): Removed `chrome.tabs.create/get/sendMessage/remove` from `content.js` `handleDiscoverSubscriptions()`. Temp-tab creation moved to `build/background.js` where `chrome.tabs` API is valid.
+  - [FIXED] Defect 2 (audit Point 5): Abort signal from `cancelSyncFlow()` now propagates to discovery phase via `mytube-abort-discovery` runtime message → `discoveryAbortController.abort()` in `content.js`, stopping `scrollAndDiscover` mid-scroll.
 - [DONE] Packaging allowlist centralized in `scripts/pack.py`; `pack-zip.ps1` delegates to it; `build/dashboard.css` included.
-- [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (47,015 B), `release/mytube-groups-firefox.zip` (47,077 B) built and validated via `scripts/pack.py`.
+- [DONE] `dist/chrome/`, `dist/firefox/`, `release/mytube-groups-chrome.zip` (47,343 B), `release/mytube-groups-firefox.zip` (47,405 B) built and validated via `scripts/pack.py`.
 - [DONE] README.md and PROJECT_ROADMAP.md updated.
 - [LIVE UNVERIFIED] YouTube integration not yet tested in a real browser session. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual live verification.
 
@@ -76,7 +78,7 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `build/content.js`: `globalThis.MyTubeCore` lookup instead of `window.MyTubeCore` (Firefox isolated content-script scope); `diag()` development logging added.
 - [DONE] `build/discovery.js` sets `globalThis.MyTubeDiscovery` (consistent with content.js `globalThis.MyTubeDiscovery` lookup).
 - [DONE] YouTube host permission `https://www.youtube.com/*` granted via `host_permissions` for both browsers.
-- [DONE] Both ZIPs rebuilt via `scripts/pack.py`: Chrome 47,015 B / Firefox 47,077 B (14 entries each, validated).
+- [DONE] Both ZIPs rebuilt via `scripts/pack.py`: Chrome 47,343 B / Firefox 47,405 B (14 entries each, validated).
 - [VISUAL RENDERING VERIFIED] Chrome dashboard UI loads and renders via file:// — groups tab, channels section, branding all visible.
 - [LIVE FUNCTIONALITY UNVERIFIED] YouTube integration not yet confirmed in a real browser. Content script injection, sidebar Groups section, channel-page assignment button, top-bar Tags button, and SPA navigation all await manual verification via unpacked extension load in chrome://extensions (Chrome) and about:debugging (Firefox).
 - [TODO] Load unpacked in chrome://extensions (zero errors).

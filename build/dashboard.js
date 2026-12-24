@@ -910,6 +910,18 @@ async function cancelSyncFlow() {
   if (state.syncAbort) {
     state.syncAbort.abort();
   }
+  // Also abort any in-progress discovery (scrollAndDiscover) running in
+  // the active YouTube tab or via the background temp-tab discovery.
+  const api = globalThis.browser || globalThis.chrome;
+  if (api && api.tabs && api.runtime) {
+    api.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
+      const tab = tabs[0];
+      if (tab && tab.id) {
+        api.tabs.sendMessage(tab.id, { type: 'mytube-abort-discovery' }).catch(() => {});
+      }
+    }).catch(() => {});
+    api.runtime.sendMessage({ type: 'mytube-abort-discovery' }).catch(() => {});
+  }
 }
 
 async function recordSyncTime() {

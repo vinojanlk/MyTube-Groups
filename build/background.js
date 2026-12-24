@@ -88,6 +88,56 @@ async function performHealthCheck() {
   });
 }
 
+// Auto-discovery: open a temp tab on YouTube subscriptions page, discover channels,
+// close the tab, and return results. Runs in background where chrome.tabs API is valid.
+async function handleAutoDiscover() {
+  const e = ext();
+  if (!e || !e.tabs) {
+    return { error: 'Browser tabs API unavailable in background.' };
+  }
+
+  const subUrl = 'https://www.youtube.com/feed/channels';
+  let tab;
+  try {
+    tab = await e.tabs.create({ url: subUrl, active: false });
+  } catch (err) {
+    return { error: 'Could not open subscriptions tab: ' + (err && err.message ? err.message : String(err)) };
+  }
+
+  let channels = [];
+  const maxPolls = 40; // ~10 seconds at 250ms
+  try {
+    for (let p = 0; p < maxPolls; p++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      let updated;
+      try {
+        updated = await e.tabs.get(tab.id);
+      } catch (err) {
+        break; // tab closed or gone
+      }
+      if (!updated || updated.status !== 'complete') continue;
+
+      // Ask the content script in the temp tab to discover subscriptions.
+      try {
+        const result = await e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
+        if (result && !result.error && result.channels) {
+          channels = result.channels;
+          break;
+        }
+      } catch (err) {
+        // Tab may not be ready yet; keep polling.
+      }
+    }
+  } finally {
+    // Always close only the tab we created.
+    try {
+      await e.tabs.remove(tab.id);
+    } catch (err) {}
+  }
+
+  return { channels };
+}
+
 const e = ext();
 if (e && e.runtime && e.runtime.onInstalled) {
   e.runtime.onInstalled.addListener(async () => {
@@ -96,13 +146,19 @@ if (e && e.runtime && e.runtime.onInstalled) {
   });
 }
 if (e && e.runtime && e.runtime.onMessage) {
-  e.runtime.onMessage.addListener((msg) => {
+  e.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === 'mytube-open-manager') {
       try {
         const url = e.runtime.getURL('dashboard.html' + (msg.groupId ? ('#group=' + encodeURIComponent(msg.groupId)) : ''));
         if (e.tabs && e.tabs.create) e.tabs.create({ url });
         else if (typeof window !== 'undefined' && window.open) window.open(url, '_blank');
       } catch (err) { console.error('open-manager', err); }
+    }
+    if (msg && msg.type === 'mytube-auto-discover') {
+      handleAutoDiscover().then((result) => {
+        try { sendResponse(result); } catch (err) { console.error('auto-discover response', err); }
+      });
+      return true; // async response via sendResponse
     }
     return false;
   });

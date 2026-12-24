@@ -32,8 +32,7 @@
   let lastPageKey = null;
   let lastHref = location.href;
   let mountingGuide = false; // prevents concurrent renderGuide() executions
-  let discoveryTabId = null; // tab created by extension for discovery (so we can close it)
-  let autoDiscoveryConsent = false; // user-consented temp-tab auto discovery
+  let discoveryAbortController = null; // aborts in-progress discovery (scrollAndDiscover)
 
   // ---------- local storage adapter (chrome/browser, callback+promise) ----------
   function ext() { return globalThis.browser || globalThis.chrome; }
@@ -479,77 +478,42 @@
       return { error: 'Discovery engine not loaded.' };
     }
 
-    // If already on the subscriptions page, discover directly.
+    // If already on the subscriptions page, discover directly (valid in content script context).
     if (Discovery.isSubscriptionsPageUrl(location.href)) {
-      const entries = await Discovery.scrollAndDiscover(document, { maxScrolls: 5, scrollDelay: 400 });
-      const channels = entries.map((e) => ({
-        id: e.id,
-        title: e.title,
-        url: e.url,
-        handle: e.handle || '',
-        icon: e.icon || ''
-      }));
-      return { channels };
+      discoveryAbortController = new AbortController();
+      try {
+        const entries = await Discovery.scrollAndDiscover(document, {
+          maxScrolls: 5,
+          scrollDelay: 400,
+          signal: discoveryAbortController.signal
+        });
+        const channels = entries.map((e) => ({
+          id: e.id,
+          title: e.title,
+          url: e.url,
+          handle: e.handle || '',
+          icon: e.icon || ''
+        }));
+        return { channels };
+      } finally {
+        discoveryAbortController = null;
+      }
     }
 
-    // Otherwise, auto-locate the subscription source: open a temporary inactive
-    // tab to YouTube's subscriptions page so discovery can run without
-    // disturbing the user's current video or browsing location.
-    // Only tabs created by this extension (tracked by discoveryTabId) are ever closed.
-    if (!autoDiscoveryConsent) {
-      return {
-        error: 'Auto discovery requires consent. Open YouTube\'s subscriptions page and sync from there, or enable one-click discovery in the dashboard.'
-      };
-    }
-
+    // Otherwise, auto-locate the subscription source by delegating to the background
+    // script. Content scripts cannot use chrome.tabs API, so temp-tab creation and
+    // polling must run in the background context which has full tabs API access.
     const api = ext();
-    if (!api || !api.tabs || !api.runtime) {
-      return { error: 'Browser tabs API unavailable.' };
+    if (!api || !api.runtime) {
+      return { error: 'Browser runtime API unavailable.' };
     }
 
-    const subUrl = 'https://www.youtube.com/feed/channels';
-    let tab;
     try {
-      tab = await api.tabs.create({ url: subUrl, active: false });
-      discoveryTabId = tab.id;
-      diag('auto discovery: opened temp tab', { tabId: tab.id, url: subUrl });
+      const result = await api.runtime.sendMessage({ type: 'mytube-auto-discover' });
+      return result;
     } catch (e) {
-      return { error: 'Could not open subscriptions tab: ' + (e && e.message ? e.message : String(e)) };
+      return { error: 'Auto discovery failed: ' + (e && e.message ? e.message : String(e)) };
     }
-
-    // Poll the temp tab until it has loaded the subscriptions page.
-    let channels = [];
-    const maxPolls = 40; // ~10 seconds at 250ms
-    for (let p = 0; p < maxPolls; p++) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      try {
-        const updated = await api.tabs.get(tab.id);
-        if (!updated || updated.status !== 'complete') continue;
-      } catch (e) {
-        break; // tab closed or gone
-      }
-
-      // Ask the content script running in the temp tab to discover subscriptions.
-      // Our content script is injected into all YouTube pages via the manifest,
-      // so it is already present in the temp tab.
-      try {
-        const result = await api.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' });
-        if (result && !result.error && result.channels) {
-          channels = result.channels;
-          break;
-        }
-      } catch (e) {
-        // Tab may not be ready yet; keep polling.
-      }
-    }
-
-    // Always close only the tab we created.
-    if (tab && tab.id && discoveryTabId === tab.id) {
-      try { await api.tabs.remove(tab.id); } catch (e) {}
-      discoveryTabId = null;
-    }
-
-    return { channels };
   }
 
   // Listen for sync requests from the dashboard via runtime messaging.
@@ -566,8 +530,16 @@
           return true; // keep channel open for async response
         }
         if (msg && msg.type === 'mytube-set-auto-discovery-consent') {
-          autoDiscoveryConsent = !!msg.consent;
-          diag('runtime.onMessage: auto discovery consent set', { consent: autoDiscoveryConsent });
+          // Consent is acknowledged but not gated: clicking Sync is user consent.
+          diag('runtime.onMessage: auto discovery consent set', { consent: !!msg.consent });
+          sendResponse({ ok: true });
+          return true;
+        }
+        if (msg && msg.type === 'mytube-abort-discovery') {
+          if (discoveryAbortController) {
+            discoveryAbortController.abort();
+            diag('runtime.onMessage: discovery aborted');
+          }
           sendResponse({ ok: true });
           return true;
         }
