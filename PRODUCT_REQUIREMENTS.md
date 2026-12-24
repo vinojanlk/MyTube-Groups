@@ -1,9 +1,9 @@
-# PRODUCT_REQUIREMENTS.md — MyTube Groups
+# PRODUCT_REQUIREMENTS.md — TubeNexus AI
 
-**Project:** MyTube Groups  
+**Project:** TubeNexus AI (repository: MyTube-Groups)  
 **Owner:** Vinojan  
 **Status:** Draft — requirements classified by verification level  
-**Foundation:** Existing tested application (build/core.js, build/storage.js, build/content.js, build/background.js, build/dashboard.js, build/sync.js, build/discovery.js)  
+**Foundation:** Existing tested application (build/core.js, build/storage.js, build/content.js, build/background.js, build/dashboard.js, build/sync.js, build/workspace.js, build/discovery.js)  
 **Constraint:** Independent implementation and licensed assets only — no proprietary code or protected assets copied.
 
 ## Status Legend
@@ -23,8 +23,8 @@
 **Description:** A Groups section integrated into YouTube's native guide sidebar, showing the user's channel groups as an expandable tree next to YouTube's own subscriptions.
 
 - **Status:** Implemented (build/content.js `renderGuide`), Automated tests passed (tests/content-dup.test.js, tests/content.test.js)
-- **Defective:** Duplicate Groups sidebar containers still appear in Firefox (confirmed by live testing — see Defect 1 below)
-- **Notes:** Mounted via `findGuideMount()` targeting YouTube's guide renderer. Duplicate prevention relies on `mountingGuide` mutex + `MountRegistry` + `lastMountKey` guard, but these are per content-script instance and do not prevent cross-instance duplication in Firefox.
+- **Manually verified:** Single Groups sidebar container in Firefox and Chrome after repeated mounting (per user manual testing).
+- **Notes:** Mounted via `findGuideMount()` targeting YouTube's guide renderer. Single-instance mounting preserved with `mountingGuide` mutex + `MountRegistry` + DOM dedup of `#mytube-groups-guide`.
 
 ---
 
@@ -42,7 +42,7 @@
 **Description:** One-click sync requires the user to be on YouTube's subscriptions page (`youtube.com/feed/channels`). The extension discovers subscribed channels directly from the loaded page. No automatic navigation or temporary-tab orchestration.
 
 - **Status:** Implemented (build/dashboard.js `syncSubscriptionsFlow` → active-tab `mytube-discover-subscriptions` → content script `handleDiscoverSubscriptions`; build/workspace.js `doSync` → same active-tab pattern), Automated tests passed (tests/integration.test.mjs, tests/sync.test.mjs)
-- **Notes:** `doSync` displays cached channels immediately, then requests discovery from the active tab only if the user is on YouTube's subscriptions page. Clear error message instructs the user to open the subscriptions page first. An "Open Subscriptions Page" shortcut button is provided in the dashboard Channels header. Typed error classification guides the user. Cancellation via AbortSignal stops discovery mid-process.
+- **Notes:** Manual sync is FINAL — no automatic discovery. `doSync` displays cached channels immediately, then requests discovery from the active tab only if the user is on YouTube's subscriptions page. Clear error message instructs the user to open the subscriptions page first. An "Open Subscriptions Page" shortcut button is provided. Typed error classification guides the user. Cancellation via AbortSignal stops discovery mid-process.
 
 ---
 
@@ -87,7 +87,7 @@
 
 **Description:** Unsubscribe from a YouTube channel with a confirmation dialog.
 
-- **Status:** Pending (not implemented — no YouTube unsubscribe API integration)
+- **Status:** Pending (not implemented — no YouTube unsubscribe API integration; local records only in workspace).
 - **Notes:** Would require YouTube API or DOM interaction with the subscribe button. Not in current scope.
 
 ---
@@ -102,10 +102,10 @@
 
 ## 10. Automatic AI Tags
 
-**Description:** Automatically tag channels based on rules (e.g., URL contains, title contains).
+**Description:** Automatically tag channels using optional AI (Gemini) with local rule-based fallback.
 
-- **Status:** Partially implemented — `build/core.js` has `autoTagMatch()` for rule evaluation. No UI for creating/managing auto-tag rules, no automatic application on sync.
-- **Status:** Pending (AI tagging is optional per project constraints)
+- **Status:** Partially implemented (build/dashboard.js AI Intelligence Center: `runAICategorization`, `categorizeChannelLocally`, `buildAIPrompt`, `callGeminiGenerate`, `parseAIOutput`, `applyAIApprovals`). Auto-tag rules UI not implemented; AI tagging is optional per project constraints.
+- **Notes:** AI tagging optional. Requires user-provided Gemini API key + consent. Local fallback works without any key.
 
 ---
 
@@ -215,13 +215,12 @@
 ## Defects Confirmed by Live Browser Testing
 
 ### Defect 1 — Duplicate Groups Sidebar (Firefox)
-**Symptom:** Multiple Groups sidebar containers appear in Firefox after repeated mounting / SPA navigation.  
-**Root cause:** `MountRegistry` and `mountingGuide` mutex are per content-script instance. Firefox may run multiple isolated content-script instances; each maintains its own registry, so cross-instance duplication is not prevented. DOM-based cleanup (`cleanupDuplicates`) exists but is not reliably triggered before every mount across instances.  
-**Fix needed:** DOM-centric dedup in `renderGuide` / `mountAll` — always `querySelectorAll` for existing `#mytube-groups-guide` before creating, remove all but first, refresh the survivor.
-
-### Defect 2 — Auto-Subscription Discovery Requires Manual Navigation (Chrome + Firefox)
 **Status:** FIXED.  
-**Fix:** `build/workspace.js` `doSync` now delegates discovery to `build/background.js` `handleAutoDiscover` (temp inactive tab + content-script discovery), so sync works from any YouTube page without manual navigation to /feed/channels. `doSync` displays cached channels immediately, classifies errors (permission/messaging/page-readiness/timeout/discovery), and cancellation propagates via `mytube-abort-discovery`.
+**Fix:** DOM-centric dedup in `renderGuide` / `mountAll` — always `querySelectorAll` for existing `#mytube-groups-guide` before creating, remove all but first, refresh the survivor. Verified by manual live-browser testing in Firefox and Chrome.
+
+### Defect 2 — Auto-Subscription Discovery Requires Manual Navigation
+**Status:** FIXED (by design).  
+**Fix:** Manual subscription synchronization restored as the final sync path. `doSync` / `syncSubscriptionsFlow` sends `mytube-discover-subscriptions` directly to the active YouTube tab's content script. Requires user on YouTube's subscriptions page (`youtube.com/feed/channels`). Temp-tab orchestration removed. No automatic discovery.
 
 ---
 
@@ -237,3 +236,13 @@
 8. Keep Chrome service workers and Firefox event pages
 9. Treat research performance numbers as targets, not verified implementation results
 10. Maintain minimal permissions and zero analytics telemetry by default
+
+---
+
+## AI Intelligence Center (Phase B) — Optional
+
+**Description:** Optional bring-your-own-Gemini-API-key categorization interface.
+
+- **Status:** Implemented (build/dashboard.js AI Intelligence Center tab).
+- **Features:** Gemini API key settings, masked key input, test connection, dynamic model fetch (no hardcoded names), Auto Categorize Channels, Smart Tags, nested group suggestions, custom categorization instructions, classification preview/approval, progress + cancellation, usage stats, Tamil/Sinhala/English support, local rule-based fallback.
+- **Security:** User-provided key stored locally only; never committed, logged, or sent to content scripts/backups. Consent required before sending metadata.

@@ -1,59 +1,177 @@
-# MyTube-Groups
+# 🌌 TubeNexus AI
 
-A Manifest V3 Chrome / Firefox extension for managing YouTube subscriptions and groups. Local-only: no login, no server, no paywall.
+> Organize smarter. Discover deeper. Watch better.
 
-## What it does
+**TubeNexus AI** is a browser extension that organizes your YouTube subscriptions into nested groups with smart tags and optional AI-powered categorization. Manage your channels directly inside YouTube with a native sidebar and full-width management workspace.
 
-- **Native YouTube sidebar Groups section** — expandable tree, unlimited nesting, quick-create input, expand/collapse persisted across reloads.
-- **Channel-page assignment** — assign channels to groups directly beside the Subscribe button, with multi-select and inline create-and-add.
-- **Tags button** — opens the full-page management dashboard from YouTube's top bar.
-- **Management dashboard** — Groups tree, Channels table (avatars, groups/tags chips, bulk select/actions), Tags CRUD with colours, and Backup/Import/Export.
-- **Cross-browser** — Chrome MV3 (`service_worker`) and Firefox MV3 (`scripts`) packaged separately.
-- **Persistent local storage** — everything stays in `chrome.storage.local`; nothing is uploaded.
+**Author:** VINOJAN  
+**Repository:** MyTube-Groups  
+**Branch:** `fix/mv3-runtime-errors`  
+**Manifest Version:** 3  
+**Supported browsers:** Chrome, Firefox  
 
-## Loading unpacked
+---
 
-### Chrome
-1. Open `chrome://extensions/`.
-2. Enable **Developer mode**.
-3. Click **Load unpacked** and select `dist/chrome/` (built output) — or the repo root during development.
+## 🎯 What it does
 
-### Firefox
-1. Open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on…** and select `dist/firefox/manifest.json`.
+- **Native YouTube sidebar** — A single Groups container positioned between *You* and *Subscriptions*, with expand/collapse, nested groups, and inline group creation.
+- **Full-width management workspace** — Opened from the Tags button beside YouTube's Create button; closing it restores YouTube.
+- **Nested groups** — Organize groups inside groups, as deep as you like. Drag to reorder.
+- **Automatic subscription synchronization** — Manual sync from YouTube's subscriptions page; fast 1,000-channel discovery engine. Groups, tags, and channel assignments are preserved.
+- **Channel management** — Add group, add to new group, remove from all groups, unsubscribe with confirmation, set groups.
+- **Smart tags** — Unlimited multi-tag filtering; combine query, group, and tag filters.
+- **AI Intelligence Center (optional)** — Bring-your-own Gemini API key for AI-powered channel categorization, smart tags, and nested group suggestions. Local rule-based fallback included. Your key never leaves your browser.
 
-## Building & packaging
+---
 
-The single packaging engine is `scripts/pack.py` (Python standard library only).
+## 📦 Installation
 
-```powershell
-# Build both Chrome and Firefox packages
+### From release packages
+
+1. Download the latest Chrome or Firefox ZIP from the [Releases](https://github.com/vinojanlk/MyTube-Groups/releases) page.
+2. **Chrome:** Go to `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the extracted `chrome` folder. Or drag the `.zip` onto the Extensions page.
+3. **Firefox:** Go to `about:addons`, click the gear icon, select **Debug Add-ons**, then **Load Temporary Add-on** and choose the `manifest.json` from the extracted `firefox` folder.
+4. Pin the extension to your toolbar for quick access.
+
+### From source
+
+```bash
+git clone https://github.com/vinojanlk/MyTube-Groups.git
+cd MyTube-Groups
+git checkout fix/mv3-runtime-errors
+```
+
+Build both packages:
+
+```bash
 python scripts/pack.py
-
-# Or one browser
-python scripts/pack.py chrome
-python scripts/pack.py firefox
 ```
 
-PowerShell remains supported via `scripts/pack-zip.ps1`, which delegates to `pack.py`:
+This produces `mytube-groups-chrome.zip` and `mytube-groups-firefox.zip`.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/pack-zip.ps1 -Browser chrome
+---
+
+## 🔄 Synchronization (manual — final)
+
+TubeNexus AI uses **manual subscription synchronization**. Automatic page discovery is not used.
+
+1. Open YouTube's **Subscriptions management page** (`https://www.youtube.com/feed/channels`).
+2. Open the TubeNexus AI dashboard (extension icon → Open dashboard, or the Tags button in YouTube).
+3. Click **Sync**.
+4. Channels are discovered and imported directly from the loaded page, then saved to local storage.
+5. Existing group assignments, tags, and channel data are preserved.
+
+Use the **"Open Subscriptions Page"** shortcut to jump straight to YouTube's subscriptions page.
+
+Progress and cancellation are fully functional.
+
+---
+
+## 🤖 AI Intelligence Center (optional)
+
+The AI tab is entirely optional. No AI features run unless you configure them.
+
+### Setup
+
+1. Open the dashboard → **AI Intelligence** tab.
+2. Enter your **Gemini API key** (you control it; it is stored locally only).
+3. Toggle the mask to show/hide the key.
+4. Click **Test connection** to verify.
+5. Select a model (fetched dynamically from the Gemini API — no hardcoded names).
+6. Choose language (English, Tamil, Sinhala) and batch size.
+7. Optionally add custom categorization instructions.
+8. Grant consent, then click **Auto Categorize Channels**.
+
+### What AI does
+
+- Categorizes channels into 1–3 categories from a fixed list.
+- Generates smart tags with names and hex colors.
+- Suggests nested group names.
+- Supports batch processing for 1,000+ channels.
+- Caches previous classifications; only uncategorized/changed channels are reprocessed.
+- Falls back to local rule-based categorization if the API is unavailable.
+- Respects API rate limits; includes retry/error handling.
+
+### Security
+
+- Your API key is **never committed, never logged, never sent to content scripts or backups**.
+- Consent is required before any channel metadata is sent to Gemini.
+- Local rule-based fallback works without any API key.
+
+---
+
+## 🗂️ Project structure
+
+```
+MyTube-Groups/
+├── build/                 # Compiled extension source
+│   ├── core.js            # Shared core logic (MyTubeCore)
+│   ├── dashboard.js       # Dashboard + AI Intelligence Center
+│   ├── workspace.js       # Native YouTube workspace
+│   ├── content.js         # Content script (YouTube page injection)
+│   ├── background.js      # Service worker / event page
+│   ├── dashboard.css      # Dashboard styles
+│   └── content.css        # Content styles
+├── dashboard.html         # Dashboard HTML
+├── manifest.json          # Extension manifest (MV3)
+├── tests/                 # Regression test suite (136 tests)
+├── scripts/               # Build/pack scripts
+│   └── pack.py            # Builds Chrome + Firefox ZIPs
+├── README.md              # This file
+├── CHANGELOG.md           # Release history
+├── CONTRIBUTING.md        # Contribution guide
+├── SECURITY.md            # Security policy
+├── PRIVACY.md             # Privacy notice
+├── THIRD_PARTY_NOTICES.md # Third-party attributions
+├── PRODUCT_REQUIREMENTS.md# Product requirements
+├── PROJECT_ROADMAP.md     # Roadmap
+└── .github/               # CI, issue/PR templates
 ```
 
-Outputs go to `dist/<browser>/` (unpacked) and `release/mytube-groups-<browser>.zip`.
+---
 
-## Tests
+## 🧪 Testing
 
-```powershell
-node --test tests/core.test.js tests/storage.test.mjs tests/background.test.mjs tests/content.test.js tests/dashboard.test.js tests/packaging.test.js
+Run the full regression suite:
+
+```bash
+node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Syntax check:
-```powershell
-node --check build/core.js build/storage.js build/dashboard.js build/content.js build/background.js
-```
+Baseline: **136 tests, 0 failures.**
 
-## Branching
+No Selenium is used. Tests run in Node directly.
 
-All feature work lands on `fix/mv3-runtime-errors`. Never merge into `main`.
+---
+
+## 🗺️ Roadmap
+
+See [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
+
+---
+
+## 📄 License & notices
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE](LICENSE).
+
+---
+
+## 🤝 Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## 🔒 Security
+
+See [SECURITY.md](SECURITY.md). Never commit API keys.
+
+---
+
+## 🔐 Privacy
+
+See [PRIVACY.md](PRIVACY.md).
+
+---
+
+*TubeNexus AI is an independent project and is not affiliated with YouTube or Google.*
