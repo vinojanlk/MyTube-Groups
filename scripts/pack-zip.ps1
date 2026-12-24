@@ -1,78 +1,84 @@
-<#
-.SYNOPSIS
-    Packages the MyTube-Groups browser extension into a clean release ZIP file.
-#>
-
 $ErrorActionPreference = 'Stop'
-$RootDir = "C:\Users\VinoJan\Desktop\New folder\Extension\youtube_subscription_groups-18.12.27"
-Set-Location $RootDir
-
+$RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $ReleaseDir = Join-Path $RootDir 'release'
-$StagingDir = Join-Path $RootDir 'temp_staging'
+$IsMyTube = (Test-Path (Join-Path $RootDir 'build\content.js')) -and (Test-Path (Join-Path $RootDir 'dashboard.html'))
 
-if (Test-Path $ReleaseDir) {
-    Remove-Item $ReleaseDir -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
-
-if (Test-Path $StagingDir) {
-    Remove-Item $StagingDir -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
-
-Write-Host "Staging extension files..." -ForegroundColor Cyan
-
-# Files and directories to include
-$IncludeItems = @(
-    'manifest.json',
-    'build',
-    'icon',
-    'popup',
-    'pockettube-app',
-    '_locales',
-    'purify2.min.js',
-    'purify2.min.js.LICENSE.txt',
-    'mozilla-recommendation.json'
-)
-
-foreach ($item in $IncludeItems) {
-    $srcPath = Join-Path $RootDir $item
-    if (Test-Path $srcPath) {
-        Copy-Item -Path $srcPath -Destination $StagingDir -Recurse -Force
-        Write-Host "  Included: $item" -ForegroundColor Green
-    } else {
-        Write-Warning "  Warning: Item not found: $item"
-    }
+if ($IsMyTube) {
+    $IncludeItems = @(
+        'manifest.json',
+        'dashboard.html',
+        'build\background.js',
+        'build\content.js',
+        'build\content.css',
+        'build\storage.js',
+        'icons'
+    )
+    $ZipName = 'mytube-groups-verified.zip'
+} else {
+    $IncludeItems = @(
+        'manifest.json',
+        'build',
+        'icon',
+        'popup',
+        'pockettube-app',
+        '_locales',
+        'purify2.min.js',
+        'purify2.min.js.LICENSE.txt',
+        'mozilla-recommendation.json'
+    )
+    $ZipName = 'youtube-subscription-groups-verified.zip'
 }
 
-# Clean junk files from staging
-Get-ChildItem -Path $StagingDir -Recurse -Include '.DS_Store', 'Thumbs.db', 'desktop.ini', '.git*' | Remove-Item -Force -ErrorAction SilentlyContinue
+if (-not (Test-Path (Join-Path $RootDir 'manifest.json'))) {
+    throw "manifest.json was not found in $RootDir"
+}
 
-$ZipName = "mytube-groups-v18.12.27.zip"
+$StagingDir = Join-Path $RootDir ('.pack-staging-' + [Guid]::NewGuid().ToString('N'))
 $ZipPath = Join-Path $ReleaseDir $ZipName
 
-Write-Host "Creating archive: $ZipPath..." -ForegroundColor Cyan
+try {
+    New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
 
-if (Test-Path $ZipPath) {
-    Remove-Item $ZipPath -Force
-}
+    foreach ($item in $IncludeItems) {
+        $SourcePath = Join-Path $RootDir $item
+        if (-not (Test-Path $SourcePath)) {
+            throw "Required package item was not found: $SourcePath"
+        }
 
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($StagingDir, $ZipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
-
-# Clean up staging directory
-Remove-Item $StagingDir -Recurse -Force
-
-Write-Host "Packaging complete! Archive created at: $ZipPath" -ForegroundColor Green
-
-# Verify ZIP contents
-Write-Host "Verifying ZIP entries (depth 1 check):" -ForegroundColor Cyan
-$zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
-foreach ($entry in $zip.Entries) {
-    if ($entry.FullName -match '\.DS_Store|Thumbs\.db|\.git') {
-        Write-Error "Found disallowed junk file in ZIP: $($entry.FullName)"
+        $DestinationPath = Join-Path $StagingDir $item
+        $DestinationParent = Split-Path -Parent $DestinationPath
+        New-Item -ItemType Directory -Force -Path $DestinationParent | Out-Null
+        Copy-Item -Path $SourcePath -Destination $DestinationPath -Recurse -Force
     }
-    Write-Host "  - $($entry.FullName)"
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    if (Test-Path $ZipPath) {
+        Remove-Item -LiteralPath $ZipPath -Force
+    }
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $StagingDir,
+        $ZipPath,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $false
+    )
+
+    $Archive = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        $EntryNames = @($Archive.Entries | ForEach-Object { $_.FullName })
+        if ($EntryNames -notcontains 'manifest.json') {
+            throw 'The ZIP does not contain manifest.json at its root.'
+        }
+        if (@($EntryNames | Where-Object { $_ -match '(^|/)META-INF/' -or $_ -match '\.zip$' }).Count -gt 0) {
+            throw 'The ZIP contains a disallowed META-INF entry or nested ZIP.'
+        }
+    } finally {
+        $Archive.Dispose()
+    }
+
+    Write-Host "ZIP verification successful: $ZipPath" -ForegroundColor Green
+} finally {
+    if (Test-Path $StagingDir) {
+        Remove-Item -LiteralPath $StagingDir -Recurse -Force
+    }
 }
-$zip.Dispose()
-Write-Host "ZIP verification successful!" -ForegroundColor Green

@@ -1,0 +1,76 @@
+/* content.css - YouTube-matching dark theme styles for content script */
+/* Matches YouTube's --yt-spec-* CSS variables for visual consistency */
+
+/* Page-level dark mode */
+body.yt-dark-mode {
+  --yt-spec-bg-primary: #1e1e1f !important;
+  --yt-spec-bg-secondary: #27272a !important;
+  --yt-spec-ytp-brand-dark: #ff0000 !important;
+}
+
+/* Video cards */
+.ytd-video-renderer.yt-dark-mode {
+  background: #27272a !important;
+}
+
+/* Video title */
+.ytd-video-renderer .video-title {
+  color: #e8e8ea !important;
+}
+
+/• Video metadata */
+.ytd-video-meta-block span {
+  color: #b3b3b5 !important;
+}
+
+/• Channel name */
+.ytd-channel-name {
+  color: #e8e8ea !important;
+}
+
+/• Description text */
+.ytd-video-description {
+  color: #6e6e73 !important;
+}
+
+/• Comments */
+.ytd-comment-renderer {
+  background: #27272a !important;
+}
+.ytd-comment-renderer .author-name {
+  color: #e8e8ea !important;
+}
+.ytd-comment-renderer .comment-text {
+  color: #8a8a91 !important;
+}
+
+/• Sidebar/guide */
+.yt-spec-horizontal-game-bar__bg,
+.yt-spec-horizontal-layout .yt-spec-scrollable-toggle-chevron {
+  fill: #b3b3b5 !important;
+}
+
+/• Button hover */
+ytcp-button:hover {
+  background: #3a3a42 !important;
+}
+
+/• Search box */
+#search-container input {
+  background: #37373d !important;
+  border: 1px solid #37373d !important;
+  color: #e8e8ea !important;
+}
+
+/• Toggle button active state */
+ytcp-button[selected] {
+  background: #ff0000 !important;
+  color: white !important;
+}
+
+/* Reduce motion, etc. */
+@media (prefers-reduced-motion: reduce) {
+  .yt-spec-scrollbar {
+    transition: none !important;
+  }
+}
