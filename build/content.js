@@ -1,306 +1,395 @@
-// content.js - Content script for YouTube.com injection
-// This script runs on YouTube pages and provides:
-// - Dark mode button in toolbar
-// - Open extension dashboard on click
-// - Dim/hide videos based on watched list from storage
+// content.js - Native YouTube integration for MyTube Groups (original implementation)
+// Uses window.MyTubeCore (loaded just before this script) for all data logic.
+// Classic content script (no ES import) so it runs under MV3 + Firefox.
 
-// Wait for storage to be initialized
-let storageInitialized = false;
-let watchedVideos = new Set();
-let channelsData = {};
+(function () {
+  'use strict';
+  const Core = window.MyTubeCore;
+  if (!Core) { console.warn('[MyTube] core not loaded'); return; }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  // Wait briefly for background script to initialize storage
-  await new Promise(resolve => setTimeout(resolve, 500));
+  const IDS = {
+    guide: 'mytube-groups-guide',
+    tagsBtn: 'mytube-groups-tags-btn',
+    assignWrap: 'mytube-groups-assign',
+    assignMenu: 'mytube-groups-assign-menu',
+    style: 'mytube-groups-style'
+  };
+  const registry = Core.MountRegistry();
+  let observer = null;
+  let observerTimer = null;
+  let lastPageKey = null;
+  let lastHref = location.href;
 
-  // Load watched videos from storage
-  try {
-    const channels = await chrome.storage.local.get('myTubeGroupsData');
-    const data = channels['myTubeGroupsData'] || {};
-    channelsData = data.channels || {};
-
-    // Build a set of all watched video IDs across all channels
-    for (const [channelId, channel] of Object.entries(channelsData)) {
-      if (channel.watched && channel.watched instanceof Set) {
-        channel.watched.forEach(id => watchedVideos.add(id));
-      }
-    }
-  } catch (e) {
-    console.log('Could not load watched videos:', e);
-  }
-
-  initYouTubeObservers();
-});
-
-// Initialize YouTube observers and UI
-function initYouTubeObservers() {
-  // Check if we're on a video page or channel page
-  const isVideoPage = location.pathname.startsWatch('/watch');
-  const isChannelPage = location.pathname.startsWith('/@') || location.pathname.startsWith('/channel/');
-
-  if (isVideoPage) {
-    initVideoPage();
-  } else if (isChannelPage) {
-    initChannelPage();
-  }
-
-  // Create dark mode toggle button
-  createDarkModeButton();
-
-  // Set up mutation observer to watch for new videos
-  const observer = new MutationObserver(handleMutations);
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true
-  });
-}
-
-// Create dark mode toggle button in YouTube toolbar
-function createDarkModeButton() {
-  // YouTube dark mode button - place it near the avatar/profile area
-  const style = document.createElement('style');
-  style.textContent = `
-    .my-tube-dark-toggle {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 8px 12px;
-      background: var(--yt-chip-background);
-      border: 1px solid #37373d;
-      border-radius: 20px;
-      font-family: Roboto, Arial, sans-serif;
-      font-size: 13px;
-      color: var(--yt-text-primary);
-      cursor: pointer;
-      transition: all 0.2s;
-      z-index: 999999;
-    }
-    .my-tube-dark-toggle:hover {
-      background: #3a3a42;
-    }
-    .my-tube-dark-toggle.active {
-      background: #ff0000;
-      color: white;
-    }
-    .my-tube-dark-toggle .toggle-thumb {
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-      background: #37373d;
-      border-radius: 50%;
-      transition: background 0.2s;
-    }
-    .my-tube-dark-toggle.active .toggle-thumb {
-      background: white;
-    }
-  `;
-  document.head.appendChild(style);
-
-  // Check if button already exists (prevent duplicates)
-  if (document.querySelector('.my-tube-dark-toggle')) return;
-
-  const btn = document.createElement('div');
-  btn.className = 'my-tube-dark-toggle';
-  btn.innerHTML = `
-    <svg class="toggle-thumb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <line x1="5" y1="12" x2="12" y2="5"/>
-      <line x1="12" y1="5" x2="5" y2="12"/>
-    </svg>
-    <span>Dark Mode</span>
-  `;
-
-  // Insert after the upload button or near the creator tools
-  const toastElements = document.querySelectorAll('[id^="toast"]');
-  if (toastElements.length > 0) {
-    toastElements[0].parentElement.insertBefore(btn, toastElements[0]);
-  } else {
-    // Fallback: insert near the profile menu
-    const profileMenu = document.querySelector('[aria-label="'])] || document.body;
-    // Try to find a reasonable insertion point
-    const styleBtn = btn;
-    document.body.appendChild(styleBtn);
-  }
-
-  btn.addEventListener('click', toggleExtensionDarkMode);
-}
-
-// Toggle extension dark mode
-async function toggleExtensionDarkMode() {
-  try {
-    const currentSettings = await chrome.storage.local.get('myTubeGroupsData');
-    const data = currentSettings['myTubeGroupsData'] || {};
-    const currentDarkMode = data.settings?.darkMode !== false;
-
-    const newDarkMode = !currentDarkMode;
-    await chrome.storage.local.set({
-      'myTubeGroupsData': {
-        ...data,
-        settings: {
-          ...data.settings,
-          darkMode: newDarkMode
-        }
-      }
-    });
-
-    // Update UI
-    const btn = event.currentTarget;
-    btn.classList.toggle('active', newDarkMode);
-
-    // Apply dark mode to YouTube page
-    document.body.classList.toggle('yt-dark-mode', newDarkMode);
-
-    // Dispatch event so other parts of the page can react
-    document.dispatchEvent(new CustomEvent('myTubeDarkModeToggled', { detail: { darkMode: newDarkMode } }));
-  } catch (e) {
-    console.error('Error toggling dark mode:', e);
-  }
-}
-
-// Handle mutations (new videos appearing)
-function handleMutations(mutations) {
-  // Re-apply watched video dimming after DOM changes
-  applyWatchedVideoDimming();
-}
-
-// Apply dim/hide to videos based on watched list
-function applyWatchedVideoDimming() {
-  const videos = document.querySelectorAll('.ytd-video-renderer');
-
-  videos.forEach(video => {
-    const videoId = video.dataset.videoId;
-    if (!videoId) return;
-
-    const isWatched = watchedVideos.has(videoId);
-    const titleElement = video.querySelector('#video-title');
-
-    if (isWatched) {
-      // Dim the video
-      video.style.opacity = '0.5';
-      video.style.textDecoration = 'line-through';
-
-      // Add watched badge if not present
-      if (!video.querySelector('.my-tube-watched-badge')) {
-        const badge = document.createElement('span');
-        badge.className = 'my-tube-watched-badge';
-        badge.style.cssText = `
-          position: absolute;
-          top: 8px;
-          right: 8px;
-          background: #ff0000;
-          color: white;
-          padding: 2px 6px;
-          border-radius: 10px;
-          font-size: 10px;
-          z-index: 100;
-        `;
-        badge.textContent = 'Watched';
-        video.style.position = 'relative';
-        video.insertBefore(badge, video.firstChild);
-      }
-    } else {
-      // Show normally
-      video.style.opacity = '';
-      video.style.textDecoration = '';
-
-      // Remove watched badge
-      const existingBadge = video.querySelector('.my-tube-watched-badge');
-      if (existingBadge) {
-        existingBadge.remove();
-      }
-    }
-  });
-}
-
-// Mark video as watched when clicked
-function initVideoPage() {
-  const videos = document.querySelectorAll('.ytd-video-renderer:not(.my-tube-watched)');
-
-  videos.forEach(video => {
-    const videoId = video.dataset.videoId;
-    if (!videoId) return;
-
-    // Make video clickable to mark as watched
-    video.style.cursor = 'pointer';
-    video.style.userSelect = 'none';
-
-    video.addEventListener('click', async (e) => {
-      // Don't trigger if clicking on title or thumbnail links
-      if (e.target.closest('a') || e.target.closest('#thumbnail')) return;
-
-      // Mark as watched
+  // ---------- local storage adapter (chrome/browser, callback+promise) ----------
+  function ext() { return globalThis.browser || globalThis.chrome; }
+  function get(key) {
+    return new Promise((resolve, reject) => {
       try {
-        await chrome.storage.local.get('myTubeGroupsData');
-        // This would need background script communication
-        // For now, just update local state
-        watchedVideos.add(videoId);
-
-        // Update storage via background
-        chrome.runtime.sendMessage({
-          type: 'mark-watched',
-          videoId: videoId
+        const a = ext(); if (!a || !a.storage) return resolve({});
+        const p = a.storage.local.get(key, (res) => {
+          const e = a.runtime && a.runtime.lastError;
+          if (e) reject(new Error(e.message)); else resolve(res || {});
         });
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      } catch (e) { reject(e); }
+    });
+  }
+  function set(obj) {
+    return new Promise((resolve, reject) => {
+      try {
+        const a = ext(); if (!a || !a.storage) return resolve();
+        const p = a.storage.local.set(obj, () => {
+          const e = a.runtime && a.runtime.lastError;
+          if (e) reject(new Error(e.message)); else resolve();
+        });
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      } catch (e) { reject(e); }
+    });
+  }
+  const store = {
+    async load() { const r = await get(Core.STORAGE_KEY); return Core.normalizeData(r[Core.STORAGE_KEY]); },
+    async save(data) { await set({ [Core.STORAGE_KEY]: Core.normalizeData(data) }); return data; },
+    async mutate(fn) { const d = await this.load(); const r = await fn(d); await this.save(d); return r; }
+  };
 
-        // Apply immediate dimming
-        video.style.opacity = '0.5';
-        video.style.textDecoration = 'line-through';
+  // ---------- tiny DOM helpers ----------
+  function h(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k === 'html') node.innerHTML = v; // only trusted static svg strings below
+      else if (k.startsWith('data-')) node.setAttribute(k, v);
+      else if (k === 'title') node.title = v;
+      else node.setAttribute(k, v);
+    }
+    if (children) for (const c of [].concat(children)) if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    return node;
+  }
+  const ICON = {
+    caret: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 6l6 6-6 6z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+    pencil: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>',
+    tags: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .59 1.42l9 9A2 2 0 0 0 13 22a2 2 0 0 0 1.41-.59l7-7A2 2 0 0 0 21.41 11.58zM5.5 7A1.5 1.5 0 1 1 7 5.5 1.5 1.5 0 0 1 5.5 7z"/></svg>'
+  };
+  function toast(msg) {
+    let t = document.getElementById('mytube-groups-toast');
+    if (!t) { t = h('div', { id: 'mytube-groups-toast', class: 'mtg-toast' }); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
 
-        // Add watched badge
-        if (!video.querySelector('.my-tube-watched-badge')) {
-          const badge = document.createElement('span');
-          badge.className = 'my-tube-watched-badge';
-          badge.style.cssText = `
-            position: absolute;
-            top: 8px;
-            right: 8px;
-            background: #ff0000;
-            color: white;
-            padding: 2px 6px;
-            border-radius: 10px;
-            font-size: 10px;
-            z-index: 100;
-          `;
-          badge.textContent = 'Watched';
-          video.style.position = 'relative';
-          video.insertBefore(badge, video.firstChild);
-        }
-      } catch (e) {
-        console.error('Error marking watched:', e);
+  // ---------- styles (injected once) ----------
+  function ensureStyle() {
+    if (document.getElementById(IDS.style)) return;
+    const link = h('link', { id: IDS.style, rel: 'stylesheet' });
+    try { link.href = (ext().runtime && ext().runtime.getURL) ? ext().runtime.getURL('build/content.css') : ''; } catch (e) {}
+    document.documentElement.appendChild(link);
+  }
+
+  // ================= SIDEBAR GROUPS =================
+  function findGuideMount() {
+    const sels = [
+      'ytd-guide-renderer #items',
+      'ytd-guide-section-renderer #items',
+      '#guide-content #guide-inner-content #sections',
+      'tp-yt-app-drawer#guide #guide-content',
+      '#guide-inner-content'
+    ];
+    for (const s of sels) { const el = document.querySelector(s); if (el) return el; }
+    return null;
+  }
+
+  async function renderGuide() {
+    if (document.getElementById(IDS.guide)) return; // duplicate guard
+    const mount = findGuideMount();
+    if (!mount) return;
+    const data = await store.load();
+    const section = buildGuideSection(data);
+    // Insert at top of the guide content to feel native but non-destructive
+    mount.insertBefore(section, mount.firstChild);
+    if (!registry.claim('guide', section)) { /* keep DOM node anyway */ }
+  }
+
+  function buildGuideSection(data) {
+    const roots = Core.buildGroupTree(data.groups);
+    const rows = Core.flattenTree(roots);
+
+    const section = h('div', { id: IDS.guide, class: 'mtg-guide', role: 'navigation', 'aria-label': 'MyTube Groups' });
+    const header = h('div', { class: 'mtg-guide-header' }, [
+      h('span', { class: 'mtg-guide-title', html: ICON.folder + '<span>Groups</span>' }),
+      h('button', { class: 'mtg-icon-btn', 'aria-label': 'Create group', title: 'Create group', html: ICON.plus })
+    ]);
+    section.appendChild(header);
+
+    // quick-create input (hidden until clicked)
+    const createRow = h('div', { class: 'mtg-create-row mtg-hidden' });
+    const input = h('input', { class: 'mtg-input', type: 'text', placeholder: 'Group name' });
+    const ok = h('button', { class: 'mtg-btn-primary', text: 'Create' });
+    const cancel = h('button', { class: 'mtg-btn-ghost', text: 'Cancel' });
+    createRow.appendChild(input); createRow.appendChild(ok); createRow.appendChild(cancel);
+    section.appendChild(createRow);
+    header.querySelector('button').addEventListener('click', () => {
+      createRow.classList.toggle('mtg-hidden');
+      if (!createRow.classList.contains('mtg-hidden')) input.focus();
+    });
+    cancel.addEventListener('click', () => { createRow.classList.add('mtg-hidden'); input.value = ''; });
+    const doCreate = async () => {
+      const name = input.value.trim();
+      if (!name) return;
+      await store.mutate((d) => Core.createGroup(d, name));
+      input.value = ''; createRow.classList.add('mtg-hidden');
+      await refreshGuide(); toast('Group created');
+    };
+    ok.addEventListener('click', doCreate);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); doCreate(); }
+      else if (e.key === 'Escape') { createRow.classList.add('mtg-hidden'); }
+    });
+
+    const tree = h('div', { class: 'mtg-tree', role: 'tree' });
+    if (!rows.length) {
+      tree.appendChild(h('div', { class: 'mtg-empty', text: 'No groups yet. Use + to create one.' }));
+    } else {
+      rows.forEach((r) => tree.appendChild(buildGroupRow(r, data)));
+    }
+    section.appendChild(tree);
+    return section;
+  }
+
+  function buildGroupRow(row, data) {
+    const g = data.groups[row.id];
+    const hasChildren = Object.values(data.groups).some((x) => x.parentId === row.id);
+    const rowEl = h('div', { class: 'mtg-row', role: 'treeitem', 'data-group-id': row.id, 'aria-level': String(row.depth + 1) });
+    rowEl.style.paddingLeft = (8 + row.depth * 14) + 'px';
+
+    const caret = h('button', { class: 'mtg-caret', 'aria-label': 'Toggle subgroup' });
+    if (hasChildren) {
+      caret.innerHTML = ICON.caret;
+      caret.classList.toggle('collapsed', !!g.collapsed);
+      caret.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await store.mutate((d) => { if (d.groups[row.id]) d.groups[row.id].collapsed = !d.groups[row.id].collapsed; });
+        await refreshGuide();
+      });
+    } else { caret.classList.add('mtg-caret-empty'); }
+
+    const name = h('span', { class: 'mtg-name', text: row.name });
+    const count = h('span', { class: 'mtg-count', text: String(row.channelCount) });
+    const actions = h('span', { class: 'mtg-actions' });
+    const renameBtn = h('button', { class: 'mtg-icon-btn', 'aria-label': 'Rename group', title: 'Rename', html: ICON.pencil });
+    const delBtn = h('button', { class: 'mtg-icon-btn', 'aria-label': 'Delete group', title: 'Delete', html: ICON.trash });
+    actions.appendChild(renameBtn); actions.appendChild(delBtn);
+
+    rowEl.appendChild(caret); rowEl.appendChild(name); rowEl.appendChild(count); rowEl.appendChild(actions);
+
+    rowEl.addEventListener('click', async () => {
+      // group selection: open manager filtered to this group via message
+      try { ext().runtime.sendMessage({ type: 'mytube-open-manager', groupId: row.id }); } catch (e) {}
+      toast('Selected group: ' + row.name);
+    });
+    renameBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const val = window.prompt('Rename group:', row.name);
+      if (val && val.trim()) { await store.mutate((d) => Core.renameGroup(d, row.id, val.trim())); await refreshGuide(); toast('Renamed'); }
+    });
+    delBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (window.confirm('Delete group "' + row.name + '" and its subgroups? Channels are not deleted.')) {
+        await store.mutate((d) => Core.deleteGroup(d, row.id)); await refreshGuide(); toast('Deleted');
       }
     });
-  });
-}
+    return rowEl;
+  }
 
-// Mark channel page videos as watched
-function initChannelPage() {
-  const videoElements = document.querySelectorAll('.ytd-rich-grid-renderer .ytd-video-renderer');
+  async function refreshGuide() {
+    const old = document.getElementById(IDS.guide);
+    const data = await store.load();
+    const fresh = buildGuideSection(data);
+    if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
+    else { const m = findGuideMount(); if (m) m.insertBefore(fresh, m.firstChild); }
+  }
 
-  videoElements.forEach(video => {
-    const videoId = video.dataset.videoId;
-    if (!videoId) return;
+  // ================= CHANNEL PAGE ASSIGNMENT =================
+  function collectChannelSignals() {
+    const doc = document;
+    const canonical = doc.querySelector('link[rel="canonical"]');
+    const metaId = doc.querySelector('meta[itemprop="channelId"], meta[property="yt:channelId"]');
+    const ogTitle = doc.querySelector('meta[property="og:title"]');
+    const avatar = doc.querySelector('ytd-channel-header #avatar img, #avatar img, yt-img-shadow#avatar img');
+    const ogImg = doc.querySelector('meta[property="og:image"]');
+    let nameEl = doc.querySelector('ytd-channel-name #text, #channel-name #text');
+    return Core.extractChannelInfoFromMeta({
+      url: location.href,
+      canonical: canonical ? canonical.href : '',
+      channelId: metaId ? metaId.content : '',
+      title: ogTitle ? ogTitle.content : (nameEl ? nameEl.textContent.trim() : ''),
+      icon: avatar ? (avatar.src || avatar.getAttribute('src')) : (ogImg ? ogImg.content : '')
+    });
+  }
 
-    // Check if already watched
-    if (watchedVideos.has(videoId)) {
-      video.style.opacity = '0.5';
-      video.style.textDecoration = 'line-through';
-    }
-  });
-}
+  function findSubscribeArea() {
+    const sels = [
+      '#owner #subscribe-button',
+      'ytd-video-owner-renderer #subscribe-button',
+      '#channel-header #buttons',
+      'yt-subscribe-button-view-model',
+      '#subscribe-button'
+    ];
+    for (const s of sels) { const el = document.querySelector(s); if (el) return el; }
+    return null;
+  }
 
-// Message handler for mark-watched from background
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.type === 'mark-watched-response') {
-    const { videoId, watched } = message;
-    if (watched) {
-      watchedVideos.add(videoId);
-      applyWatchedVideoDimming();
+  async function renderChannelAssign() {
+    if (document.getElementById(IDS.assignWrap)) return; // duplicate guard
+    if (!Core.isChannelPageUrl(location.href)) return;
+    const anchor = findSubscribeArea();
+    if (!anchor) return;
+    const info = collectChannelSignals();
+    if (!info || !info.id) return;
+
+    const wrap = h('div', { id: IDS.assignWrap, class: 'mtg-assign' });
+    const btn = h('button', { class: 'mtg-btn-assign', 'aria-haspopup': 'true', 'aria-expanded': 'false' },
+      [h('span', { html: ICON.folder }), h('span', { text: ' Groups' })]);
+    wrap.appendChild(btn);
+
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const existing = document.getElementById(IDS.assignMenu);
+      if (existing) { existing.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+      await openAssignMenu(info, btn);
+    });
+
+    // Place next to subscribe control without clipping
+    anchor.insertAdjacentElement('afterend', wrap);
+  }
+
+  async function openAssignMenu(info, btn) {
+    const data = await store.load();
+    // ensure channel exists in our store
+    await store.mutate((d) => Core.upsertChannel(d, info));
+    const fresh = await store.load();
+    const rows = Core.flattenTree(Core.buildGroupTree(fresh.groups));
+    const assigned = new Set((fresh.channels[info.id] && fresh.channels[info.id].groups) || []);
+
+    const menu = h('div', { id: IDS.assignMenu, class: 'mtg-menu', role: 'menu' });
+    menu.appendChild(h('div', { class: 'mtg-menu-title', text: 'Assign to groups' }));
+    if (!rows.length) menu.appendChild(h('div', { class: 'mtg-empty', text: 'No groups yet. Create one below.' }));
+    rows.forEach((r) => {
+      const item = h('label', { class: 'mtg-menu-item' });
+      item.style.paddingLeft = (10 + r.depth * 14) + 'px';
+      const cb = h('input', { type: 'checkbox' });
+      cb.checked = assigned.has(r.id);
+      cb.addEventListener('change', async () => {
+        await store.mutate((d) => {
+          if (cb.checked) Core.addChannelToGroup(d, info.id, r.id);
+          else Core.removeChannelFromGroup(d, info.id, r.id);
+        });
+        toast(cb.checked ? 'Added to ' + r.name : 'Removed from ' + r.name);
+      });
+      item.appendChild(cb);
+      item.appendChild(h('span', { text: ' ' + r.name }));
+      menu.appendChild(item);
+    });
+
+    // create new group inline
+    const createRow = h('div', { class: 'mtg-menu-create' });
+    const input = h('input', { class: 'mtg-input', type: 'text', placeholder: 'New group name' });
+    const addBtn = h('button', { class: 'mtg-btn-primary', text: 'Create & add' });
+    createRow.appendChild(input); createRow.appendChild(addBtn);
+    menu.appendChild(createRow);
+    const doCreate = async () => {
+      const name = input.value.trim(); if (!name) return;
+      await store.mutate((d) => { const gid = Core.createGroup(d, name); Core.addChannelToGroup(d, info.id, gid); });
+      input.value = '';
+      menu.remove(); await openAssignMenu(info, btn); toast('Group created & assigned');
+    };
+    addBtn.addEventListener('click', doCreate);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doCreate(); } });
+
+    btn.parentNode.appendChild(menu);
+    btn.setAttribute('aria-expanded', 'true');
+    // close on outside click / Escape
+    const close = (ev) => {
+      if (ev.type === 'keydown' && ev.key !== 'Escape') return;
+      if (ev.type === 'click' && menu.contains(ev.target)) return;
+      menu.remove(); btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', close, true);
+      document.removeEventListener('keydown', close, true);
+    };
+    setTimeout(() => { document.addEventListener('click', close, true); document.addEventListener('keydown', close, true); }, 0);
+  }
+
+  // ================= TOP-BAR TAGS BUTTON =================
+  function findTopBarRight() {
+    const sels = ['#end #buttons', 'ytd-masthead #end #buttons', '#masthead-end #buttons', 'ytd-masthead #end'];
+    for (const s of sels) { const el = document.querySelector(s); if (el) return el; }
+    return null;
+  }
+
+  function renderTagsButton() {
+    if (document.getElementById(IDS.tagsBtn)) return; // duplicate guard
+    const mount = findTopBarRight();
+    if (!mount) return;
+    const btn = h('button', { id: IDS.tagsBtn, class: 'mtg-tags-btn', 'aria-label': 'Open MyTube Groups manager', title: 'MyTube Groups' },
+      [h('span', { html: ICON.tags })]);
+    btn.addEventListener('click', () => {
+      try { ext().runtime.sendMessage({ type: 'mytube-open-manager' }); }
+      catch (e) { window.open(ext().runtime.getURL('dashboard.html'), '_blank'); }
+    });
+    mount.insertBefore(btn, mount.firstChild);
+  }
+
+  // ================= MOUNT / SPA =================
+  async function mountAll() {
+    ensureStyle();
+    await renderGuide();
+    renderTagsButton();
+    await renderChannelAssign();
+  }
+
+  function cleanupStale() {
+    // Remove our nodes if the page no longer supports them
+    if (!Core.isChannelPageUrl(location.href)) {
+      const w = document.getElementById(IDS.assignWrap); if (w) w.remove();
+      const m = document.getElementById(IDS.assignMenu); if (m) m.remove();
     }
   }
-});
 
-// Helper: escape HTML
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
+  function debouncedRemount() {
+    clearTimeout(observerTimer);
+    observerTimer = setTimeout(() => { mountAll().catch((e) => console.warn('[MyTube] remount', e)); }, 250);
+  }
+
+  function startObserver() {
+    if (observer) return;
+    observer = new MutationObserver(() => { debouncedRemount(); });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  function onNavigate() {
+    const key = Core.pageKeyFromUrl(location.href);
+    cleanupStale();
+    lastPageKey = key; lastHref = location.href;
+    debouncedRemount();
+  }
+
+  function boot() {
+    mountAll().catch((e) => console.warn('[MyTube] mount', e));
+    startObserver();
+    window.addEventListener('yt-navigate-finish', onNavigate, true);
+    window.addEventListener('yt-page-data-updated', onNavigate, true);
+    window.addEventListener('popstate', onNavigate, true);
+  }
+
+  // Expose for tests/debugging (non-invasive)
+  try {
+    window.__mytube = { boot, mountAll, refreshGuide, collectChannelSignals, registry,
+      getState: () => ({ lastPageKey, href: location.href, mounted: registry.keys() }) };
+  } catch (e) {}
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
+})();

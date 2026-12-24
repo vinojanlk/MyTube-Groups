@@ -382,6 +382,73 @@
     };
   }
 
+  // ---- Pure helpers for content UI (DOM-free, unit-testable) ----
+  // Flatten a buildGroupTree() result into preorder rows with depth.
+  function flattenTree(roots, depth) {
+    depth = depth || 0;
+    const out = [];
+    for (const n of roots || []) {
+      out.push({ id: n.id, name: n.name, parentId: n.parentId, depth, channelCount: (n.channels || []).length });
+      if (n.children && n.children.length) out.push(...flattenTree(n.children, depth + 1));
+    }
+    return out;
+  }
+
+  function isChannelPageUrl(url) {
+    try {
+      const u = new URL(url, 'https://www.youtube.com');
+      return /^\/(channel\/UC[\w-]+|@[\w.\-]+|c\/[\w.\-]+|user\/[\w.\-]+)/.test(u.pathname);
+    } catch (e) { return false; }
+  }
+
+  // Stable page key used to guard injection across SPA navigations.
+  function pageKeyFromUrl(url) {
+    let u;
+    try { u = new URL(url, 'https://www.youtube.com'); } catch (e) { return null; }
+    const ch = u.pathname.match(/^\/(channel\/UC[\w-]+|@[\w.\-]+|c\/[\w.\-]+|user\/[\w.\-]+)/);
+    if (ch) return 'channel:' + ch[1].replace(/^(channel\/)/, '');
+    const v = u.searchParams.get('v');
+    if (u.pathname === '/watch' && v) return 'watch:' + v;
+    return 'page:' + u.pathname;
+  }
+
+  // DOM-free channel info extraction from already-collected signals.
+  function extractChannelInfoFromMeta(o) {
+    o = o || {};
+    let id = o.channelId || null;
+    let handle = o.handle || '';
+    const fromUrl = o.url ? extractChannelFromUrl(o.url) : null;
+    if (!id && o.canonical) { const c = extractChannelFromUrl(o.canonical); if (c && c.id.startsWith('UC')) id = c.id; }
+    if (!id && fromUrl) { id = fromUrl.id; handle = handle || fromUrl.handle; }
+    if (!id) return null;
+    const isUC = id.startsWith('UC');
+    const url = o.url || (isUC ? 'https://www.youtube.com/channel/' + id : 'https://www.youtube.com/' + id);
+    let title = (o.title || '').trim();
+    if (!title) title = handle || id;
+    return { id, handle: handle || (fromUrl ? fromUrl.handle : ''), title, url, icon: o.icon || '' };
+  }
+
+  // Mount registry: guarantees one mount per page key (duplicate-injection prevention).
+  function MountRegistry() {
+    const mounted = new Map();
+    return {
+      claim(key, node) {
+        if (mounted.has(key)) return false;
+        mounted.set(key, node || true);
+        return true;
+      },
+      release(key) {
+        const had = mounted.has(key);
+        mounted.delete(key);
+        return had;
+      },
+      has(key) { return mounted.has(key); },
+      get(key) { return mounted.get(key); },
+      keys() { return [...mounted.keys()]; },
+      clear() { mounted.clear(); }
+    };
+  }
+
   return {
     STORAGE_KEY, DEFAULT_SETTINGS,
     uid, normalizeData, emptyData,
@@ -390,6 +457,7 @@
     upsertChannel, removeChannel,
     createTag, renameTag, deleteTag, toggleChannelTag,
     exportJson, importJson,
-    extractChannelFromUrl, extractChannelFromDocument
+    extractChannelFromUrl, extractChannelFromDocument,
+    flattenTree, isChannelPageUrl, pageKeyFromUrl, extractChannelInfoFromMeta, MountRegistry
   };
 });

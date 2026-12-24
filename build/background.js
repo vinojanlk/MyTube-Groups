@@ -95,6 +95,18 @@ if (e && e.runtime && e.runtime.onInstalled) {
     await setupAlarms();
   });
 }
+if (e && e.runtime && e.runtime.onMessage) {
+  e.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'mytube-open-manager') {
+      try {
+        const url = e.runtime.getURL('dashboard.html' + (msg.groupId ? ('#group=' + encodeURIComponent(msg.groupId)) : ''));
+        if (e.tabs && e.tabs.create) e.tabs.create({ url });
+        else if (typeof window !== 'undefined' && window.open) window.open(url, '_blank');
+      } catch (err) { console.error('open-manager', err); }
+    }
+    return false;
+  });
+}
 if (e && e.alarms && e.alarms.onAlarm) {
   e.alarms.onAlarm.addListener(async (alarm) => {
     if (alarm.name === 'fetchFeeds') await fetchAllFeeds();
