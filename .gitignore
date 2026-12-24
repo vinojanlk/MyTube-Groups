@@ -22,3 +22,7 @@ release/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Local scratch backups - never committed or packaged
+scratch/
+.release-staging*/
