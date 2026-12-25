@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -82,6 +83,28 @@ CHROME_BACKGROUND = {
 }
 
 FORBIDDEN_SUBSTRINGS = ("META-INF", ".zip", ".git", "app.js", "utf.js", "ut.js", "patreon")
+
+# Files that are loaded as ES modules (type="module") in the browser.
+# dashboard.js is loaded via <script type="module"> in dashboard.html.
+# background.js has "type": "module" in the manifest background block.
+ES_MODULE_JS_FILES = {"build/dashboard.js", "build/background.js"}
+
+def _node_check(js_text: str) -> tuple[bool, str]:
+    """Run node --check on JS source (all packaged files are ES modules).
+
+    Returns (ok, error_message).
+    """
+    try:
+        result = subprocess.run(
+            ["node", "--input-type=module", "--check"],
+            input=js_text,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return result.returncode == 0, result.stderr.strip()
+    except subprocess.TimeoutExpired:
+        return False, "node --check timed out"
 
 
 def _clean_dir(path: Path) -> None:
@@ -154,7 +177,12 @@ def _build_browser(browser: str, staging: Path) -> Path:
 def _zip_dir(staging: Path, zip_path: Path) -> None:
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     if zip_path.exists():
-        zip_path.unlink()
+        try:
+            zip_path.unlink()
+        except PermissionError:
+            # File locked by another process (e.g. open in an archive viewer).
+            # Proceed to overwrite in place.
+            pass
     entries: list[str] = []
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(staging.rglob("*")):
@@ -211,6 +239,16 @@ def _validate_zip(zip_path: Path, browser: str) -> dict:
         if not required_for_dashboard.issubset(dashboard_present):
             missing.extend(sorted(required_for_dashboard - dashboard_present))
 
+        # Regression check: parse every packaged JavaScript file using its correct
+        # module type so a syntax error never ships in a release package.
+        for name in names:
+            if not name.endswith(".js"):
+                continue
+            js_text = archive.read(name).decode("utf-8")
+            ok, err = _node_check(js_text)
+            if not ok:
+                report["errors"].append(f"syntax error in {name}: {err}")
+
     if missing:
         report["errors"].append("missing required files: " + ", ".join(missing))
     if forbidden:
@@ -226,7 +264,7 @@ def build(browser: str | None = None) -> list[dict]:
     for name in browsers:
         staging = DIST / name
         _build_browser(name, staging)
-        zip_path = RELEASE / f"tubenexus-ai-{name}.zip"
+        zip_path = RELEASE / f"mytube-groups-{name}.zip"
         _zip_dir(staging, zip_path)
         reports.append(_validate_zip(zip_path, name))
 

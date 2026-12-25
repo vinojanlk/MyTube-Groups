@@ -37,8 +37,10 @@ const REQUIRED = [
   'build/playback.js',
   'build/alerts.js',
   'icons/icon_16.png',
+  'icons/icon_32.png',
   'icons/icon_48.png',
   'icons/icon_128.png',
+  'icons/icon_256.png',
 ];
 
 const FORBIDDEN_TOKENS = ['META-INF/', '.git/', '.zip', 'app.js', 'utf.js', 'ut.js', 'patreon'];

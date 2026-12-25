@@ -2200,10 +2200,6 @@ async function applyAIApprovals() {
 /* ------------------------------------------------------------ deep link */
 
 function applyHashTarget() {
-
-/* ------------------------------------------------------------ deep link */
-
-function applyHashTarget() {
   const target = Core.parseHashTarget(location.hash);
   if (!target.groupId || !state.data.groups[target.groupId]) return;
 
