@@ -26,3 +26,7 @@ Thumbs.db
 # Local scratch backups - never committed or packaged
 scratch/
 .release-staging*/
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]

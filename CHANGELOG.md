@@ -10,7 +10,7 @@ All notable changes to TubeNexus AI (formerly MyTube-Groups) are documented in t
 - Dynamic Gemini model fetching (no hardcoded model names).
 - Local rule-based categorization fallback.
 - Tamil, Sinhala, and English language support for AI categorization.
-- Backup filename prefix changed to `tubeneus-ai-`.
+- Backup filename prefix changed to `tubenexus-ai-`.
 
 ### Changed
 - Extension name: MyTube-Groups → TubeNexus AI.

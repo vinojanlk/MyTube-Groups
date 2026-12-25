@@ -112,6 +112,7 @@ test('firefox: dashboard.js uses browser||chrome fallback for tabs/runtime', () 
 test('firefox: pack.py REQUIRED_FILES includes dashboard.css and all runtime files', () => {
   const src = fs.readFileSync(path.join(ROOT, 'scripts/pack.py'), 'utf8');
   assert.ok(src.includes('"build/dashboard.css"'), 'pack.py allowlist must include dashboard.css');
+  assert.ok(src.includes('"build/ai.js"'), 'pack.py allowlist must include ai.js');
   assert.ok(src.includes('"build/discovery.js"'), 'pack.py allowlist must include discovery.js');
   assert.ok(src.includes('"build/sync.js"'), 'pack.py allowlist must include sync.js');
   assert.ok(src.includes('"build/dashboard.js"'), 'pack.py allowlist must include dashboard.js');

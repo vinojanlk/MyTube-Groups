@@ -38,7 +38,7 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 ## Phase A — TubeNexus AI branding (COMPLETE)
 - [DONE] Extension name → TubeNexus AI (manifest, dashboard title, nav, workspace, content, background, core).
 - [DONE] Graphite + violet + electric cyan accents.
-- [DONE] Backup filename prefix → `tubeneus-ai-`.
+- [DONE] Backup filename prefix → `tubenexus-ai-`.
 - [DONE] Extension IDs and storage keys preserved; existing user data safe.
 - [DONE] Repo name kept as MyTube-Groups.
 

@@ -36,6 +36,7 @@ REQUIRED_FILES = [
     "manifest.json",
     "dashboard.html",
     "build/core.js",
+    "build/ai.js",
     "build/discovery.js",
     "build/storage.js",
     "build/sync.js",

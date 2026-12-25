@@ -12,6 +12,12 @@ import {
 } from './storage.js';
 
 import { syncChannels, discoverAndSync, getLastSyncInfo } from './sync.js';
+import {
+  fetchGeminiModels,
+  testGeminiConnection,
+  categorizeChannelsBatch,
+  applyApprovedSuggestions
+} from './ai.js';
 
 const Core = globalThis.MyTubeCore;
 
@@ -1246,7 +1252,7 @@ function downloadText(text, filename) {
 async function exportFlow() {
   try {
     const json = await exportData();
-    downloadText(json, 'tubeneus-ai-' + new Date().toISOString().slice(0, 10) + '.json');
+    downloadText(json, 'tubenexus-ai-' + new Date().toISOString().slice(0, 10) + '.json');
     toast('Backup downloaded');
   } catch (err) {
     toast(err.message || 'Export failed', 'error');
@@ -1363,13 +1369,6 @@ async function bulkTagFlow() {
 
 /* ------------------------------------------------------------ ai intelligence center */
 
-const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const AI_STORAGE_KEY = 'tubeNexusAI';
-const DEFAULT_MODELS = [
-  { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', tier: 'fast' },
-  { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', tier: 'capable' }
-];
-
 function loadAISettings() {
   const raw = state.data.settings.ai || {};
   state.aiSettings = Object.assign({ provider: 'gemini', model: '', apiKey: '', lang: 'en', batchSize: 25, instructions: '' }, raw);
@@ -1397,11 +1396,6 @@ function updateAIControls() {
     els.aiHint.hidden = !(hasKey || state.aiSettings.apiKey);
     if (els.aiStatusText) els.aiStatusText.textContent = hasKey ? 'Key configured locally' : 'No API key configured';
   }
-}
-
-function maskKey(key) {
-  if (!key) return '';
-  return key.slice(0, 3) + '\u2022'.repeat(Math.max(0, key.length - 6)) + key.slice(-3);
 }
 
 async function renderAI() {
@@ -1435,58 +1429,6 @@ async function renderAI() {
   if (els.aiFallbackCount) els.aiFallbackCount.textContent = String(state.aiUsage.fallback);
 }
 
-async function fetchGeminiModels(apiKey) {
-  const res = await fetch(GEMINI_API_BASE + '/models?key=' + encodeURIComponent(apiKey));
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    throw new Error('HTTP ' + res.status + (txt ? ' ' + txt.slice(0, 200) : ''));
-  }
-  const data = await res.json();
-  const models = (data.models || []).filter((m) => {
-    const methods = m.supportedGenerationMethods || m.supported_actions || [];
-    return methods.includes('generateContent');
-  }).map((m) => ({ id: m.name.replace('models/', ''), name: m.display_name || m.name }));
-  if (!models.length) throw new Error('No generateContent-capable models found');
-  return models;
-}
-
-async function testGeminiConnection(apiKey, model) {
-  const m = model || 'gemini-1.5-flash';
-  const body = { contents: [{ parts: [{ text: 'Reply with exactly: OK' }] }] };
-  const res = await fetch(GEMINI_API_BASE + '/models/' + encodeURIComponent(m) + ':generateContent?key=' + encodeURIComponent(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    throw new Error('HTTP ' + res.status + (txt ? ' ' + txt.slice(0, 300) : ''));
-  }
-  const data = await res.json();
-  const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-    ? data.candidates[0].content.parts.map((p) => p.text || '').join('')
-    : '';
-  return text;
-}
-
-function categorizeChannelLocally(channel, instructions) {
-  const hay = ((channel.title || '') + ' ' + (channel.handle || '') + ' ' + (channel.url || '')).toLowerCase();
-  const rules = [
-    { name: '🤖 Artificial Intelligence', patterns: ['ai', 'artificial intelligence', 'machine learning', 'llm', 'neural'] },
-    { name: '💻 Programming', patterns: ['programming', 'coding', 'tutorial', 'javascript', 'python', 'react', 'developer'] },
-    { name: '🔧 Electronics & Repair', patterns: ['electronics', 'repair', 'soldering', 'arduino', 'circuit', 'hardware'] },
-    { name: '🎬 Creative Media', patterns: ['video', 'film', 'cinema', 'editing', 'photography', 'creative'] },
-    { name: '🎨 3D Design', patterns: ['3d', 'blender', 'cad', 'modeling', 'render'] },
-    { name: '📚 Education', patterns: ['education', 'learn', 'course', 'lecture', 'school', 'university'] },
-    { name: '🔬 Science', patterns: ['science', 'physics', 'chemistry', 'biology', 'research', 'space'] },
-    { name: '🌱 Gardening', patterns: ['garden', 'plant', 'growing', 'greenery'] },
-    { name: '🎵 Music', patterns: ['music', 'song', 'album', 'artist', 'concert'] },
-    { name: '🎮 Gaming', patterns: ['game', 'gaming', 'gameplay', 'esports'] }
-  ];
-  const cats = rules.filter((r) => r.patterns.some((p) => hay.includes(p))).map((r) => r.name);
-  return { categories: cats.length ? cats : ['📚 Education'], tags: [], groups: [] };
-}
-
 async function runAICategorization() {
   if (!state.aiSettings.apiKey || !state.aiConsentGiven) return;
   if (!state.data || !state.data.channels) return;
@@ -1502,9 +1444,8 @@ async function runAICategorization() {
   if (els.aiProgressText) els.aiProgressText.textContent = 'Loading models…';
   if (els.btnCancelAI) els.btnCancelAI.hidden = false;
 
-  let models = [];
   try {
-    models = await fetchGeminiModels(state.aiSettings.apiKey);
+    const models = await fetchGeminiModels(state.aiSettings.apiKey, { signal: abort.signal });
     if (!state.aiSettings.model || !models.some((m) => m.id === state.aiSettings.model)) {
       state.aiSettings.model = models[0].id;
       await saveAISettings();
@@ -1512,127 +1453,58 @@ async function runAICategorization() {
     if (els.aiModel) {
       els.aiModel.textContent = '';
       for (const m of models) {
-        const o = document.createElement('option'); o.value = m.id; o.textContent = m.name + ' (' + m.tier + ')'; els.aiModel.appendChild(o);
+        const o = document.createElement('option');
+        o.value = m.id;
+        o.textContent = m.name;
+        els.aiModel.appendChild(o);
       }
       els.aiModel.value = state.aiSettings.model;
     }
-  } catch (e) {
-    if (els.aiProgressText) els.aiProgressText.textContent = 'Model list unavailable, using defaults.';
-    models = DEFAULT_MODELS;
-    if (!state.aiSettings.model) state.aiSettings.model = models[0].id;
-  }
 
-  const model = state.aiSettings.model || 'gemini-1.5-flash';
-  const suggestions = [];
-  let processed = 0;
-
-  for (let i = 0; i < channels.length; i += batchSize) {
-    if (abort.signal.aborted) break;
-    const batch = channels.slice(i, i + batchSize);
-    for (const ch of batch) {
-      if (abort.signal.aborted) break;
-      if (ch.aiCategorized) { state.aiUsage.cached++; continue; }
-      let result;
-      try {
-        const prompt = buildAIPrompt(ch, lang, instructions);
-        result = await callGeminiGenerate(model, state.aiSettings.apiKey, prompt);
-        state.aiUsage.categorized++;
-      } catch (e) {
-        result = categorizeChannelLocally(ch, instructions);
-        state.aiUsage.fallback++;
+    const res = await categorizeChannelsBatch({
+      channels,
+      apiKey: state.aiSettings.apiKey,
+      model: state.aiSettings.model,
+      lang,
+      instructions,
+      batchSize,
+      signal: abort.signal,
+      fallbackOnError: true,
+      onProgress(processed) {
+        if (els.aiProgressText) {
+          els.aiProgressText.textContent = 'Categorized ' + processed + ' channel' + (processed !== 1 ? 's' : '');
+        }
       }
-      suggestions.push({ channelId: ch.id, title: ch.title, handle: ch.handle, ...result });
-      processed++;
-      if (els.aiProgressText) els.aiProgressText.textContent = 'Categorized ' + processed + ' channel' + (processed !== 1 ? 's' : '');
-    }
+    });
+
+    state.aiUsage.cached += res.usage.cached;
+    state.aiUsage.categorized += res.usage.categorized;
+    state.aiUsage.fallback += res.usage.fallback;
+    state.aiSuggestions = res.suggestions;
+    renderAI();
+    toast(res.aborted ? 'Categorization cancelled' : 'Categorization complete — review and approve suggestions');
+  } catch (err) {
+    toast(err.message || 'Categorization failed', 'error');
+  } finally {
+    state.aiAbort = null;
+    if (els.aiProgress) els.aiProgress.hidden = true;
+    if (els.btnCancelAI) els.btnCancelAI.hidden = true;
   }
-
-  state.aiSuggestions = suggestions;
-  state.aiAbort = null;
-  if (els.aiProgress) els.aiProgress.hidden = true;
-  if (els.btnCancelAI) els.btnCancelAI.hidden = true;
-  renderAI();
-  toast('Categorization complete — review and approve suggestions');
-}
-
-function buildAIPrompt(channel, lang, instructions) {
-  const langNames = { en: 'English', ta: 'Tamil', si: 'Sinhala' };
-  const ln = langNames[lang] || 'English';
-  return [
-    'You are a YouTube channel categorization assistant.',
-    'Reply ONLY with a JSON object like {"categories":["..."],"tags":[{"name":"","color":"#hex"}],"groups":["..."]}.',
-    'Classify this channel into 1-3 categories. Allowed categories:',
-    '🤖 Artificial Intelligence, 💻 Programming, 🔧 Electronics & Repair, 🎬 Creative Media, 🎨 3D Design,',
-    '📚 Education, 🔬 Science, 🌱 Gardening, 🎵 Music, 🎮 Gaming. Channels may belong to multiple categories.',
-    'Generate 1-3 smart tags with names and hex colors.',
-    'Suggest 1-3 nested group names.',
-    'Respond in ' + ln + '.',
-    'Channel: ' + (channel.title || '') + ' | ' + (channel.handle || '') + ' | ' + (channel.url || ''),
-    instructions ? 'User instructions: ' + instructions : ''
-  ].join('\n');
-}
-
-async function callGeminiGenerate(model, apiKey, prompt) {
-  const body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 400 } };
-  const res = await fetch(GEMINI_API_BASE + '/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    throw new Error('HTTP ' + res.status + (txt ? ' ' + txt.slice(0, 300) : ''));
-  }
-  const data = await res.json();
-  const text = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-    ? data.candidates[0].content.parts.map((p) => p.text || '').join('')
-    : '';
-  const parsed = parseAIOutput(text);
-  return parsed;
-}
-
-function parseAIOutput(text) {
-  let json = text;
-  const fence = json.match(/```json\s*([\s\S]*?)```/);
-  if (fence) json = fence[1];
-  const start = json.indexOf('{');
-  const end = json.lastIndexOf('}');
-  if (start >= 0 && end > start) json = json.slice(start, end + 1);
-  let obj;
-  try { obj = JSON.parse(json); } catch (e) { throw new Error('Invalid AI JSON output'); }
-  return {
-    categories: Array.isArray(obj.categories) ? obj.categories : [],
-    tags: Array.isArray(obj.tags) ? obj.tags : [],
-    groups: Array.isArray(obj.groups) ? obj.groups : []
-  };
 }
 
 async function applyAIApprovals() {
   const checkboxes = els.aiPreviewList.querySelectorAll('input[type="checkbox"]:checked');
   if (!checkboxes.length) return;
   const ids = Array.from(checkboxes).map((cb) => cb.dataset.aiId);
-  for (const id of ids) {
-    const ch = state.data.channels[id];
-    if (!ch) continue;
-    const suggestion = state.aiSuggestions.find((s) => s.channelId === id);
-    if (!suggestion) continue;
-    for (const cat of suggestion.categories || []) {
-      await mutate((d) => {
-        let tag = Object.values(d.tags).find((t) => t.name === cat);
-        if (!tag) tag = { id: Core.uid('tag'), name: cat, color: '#845EC2', channelIds: [] };
-        if (!d.tags[tag.id]) d.tags[tag.id] = tag;
-        if (!ch.tags.includes(tag.id)) ch.tags.push(tag.id);
-        if (!tag.channelIds.includes(ch.id)) tag.channelIds.push(ch.id);
-        return true;
-      });
-    }
-    ch.aiCategorized = true;
-    state.aiUsage.categorized++;
-  }
-  await mutate(() => true);
+  const suggestions = state.aiSuggestions;
+  const applied = await mutate((d) => applyApprovedSuggestions(d, suggestions, ids, {
+    lang: state.aiSettings.lang,
+    instructions: state.aiSettings.instructions
+  }));
   state.aiSuggestions = state.aiSuggestions.filter((s) => !ids.includes(s.channelId));
+  await reload();
   renderAI();
-  toast('Applied ' + ids.length + ' classification' + (ids.length !== 1 ? 's' : ''));
+  toast('Applied ' + applied + ' classification' + (applied !== 1 ? 's' : ''));
 }
 
 /* ------------------------------------------------------------ deep link */

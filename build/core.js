@@ -51,7 +51,9 @@
         groups: Array.isArray(c.groups) ? [...new Set(c.groups.filter((g) => groups[g]))] : [],
         tags: Array.isArray(c.tags) ? [...new Set(c.tags)] : [],
         watched: [...new Set(watched)],
-        lastFetched: c.lastFetched || null
+        lastFetched: c.lastFetched || null,
+        aiCategorized: Boolean(c.aiCategorized),
+        aiCacheKey: c.aiCacheKey ? String(c.aiCacheKey) : ''
       };
     }
     // Keep group.channels and channel.groups consistent
@@ -290,8 +292,25 @@
   }
 
   // ---- Backup / Import ----
+  function sanitizeSettingsForExport(settings) {
+    const copy = JSON.parse(JSON.stringify(settings || {}));
+    (function stripKeys(obj) {
+      if (!obj || typeof obj !== 'object') return;
+      for (const k of Object.keys(obj)) {
+        if (/apikey|api_key|secret|token/i.test(k)) {
+          delete obj[k];
+        } else if (obj[k] && typeof obj[k] === 'object') {
+          stripKeys(obj[k]);
+        }
+      }
+    })(copy);
+    return copy;
+  }
+
   function exportJson(data) {
-    return JSON.stringify(normalizeData(data), null, 2);
+    const norm = normalizeData(data);
+    norm.settings = sanitizeSettingsForExport(norm.settings);
+    return JSON.stringify(norm, null, 2);
   }
   function importJson(currentData, jsonString, mode) {
     let imported;
@@ -300,12 +319,17 @@
     const normImported = normalizeData(imported);
     if (mode === 'replace') return normImported;
     const base = normalizeData(currentData);
+    const mergedSettings = Object.assign({}, base.settings, normImported.settings);
+    if (base.settings && base.settings.ai && base.settings.ai.apiKey &&
+        (!normImported.settings || !normImported.settings.ai || !normImported.settings.ai.apiKey)) {
+      mergedSettings.ai = Object.assign({}, mergedSettings.ai || {}, { apiKey: base.settings.ai.apiKey });
+    }
     const merged = {
       groups: Object.assign({}, base.groups, normImported.groups),
       channels: Object.assign({}, base.channels, normImported.channels),
       tags: Object.assign({}, base.tags, normImported.tags),
       playlists: Object.assign({}, base.playlists, normImported.playlists),
-      settings: Object.assign({}, base.settings, normImported.settings)
+      settings: mergedSettings
     };
     // merge groups on overlapping channels
     for (const [cid, c] of Object.entries(normImported.channels)) {

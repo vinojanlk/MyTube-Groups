@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -22,8 +22,8 @@ jobs:
         with:
           python-version: '3.x'
 
-      - name: Run regression tests
-        run: node --test tests/*.test.js tests/*.test.mjs
-
       - name: Build extension packages
         run: python scripts/pack.py
+
+      - name: Run regression tests
+        run: node --test tests/*.test.js tests/*.test.mjs
