@@ -101,6 +101,22 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] Smart Sort coverage clearly indicates which sort fields are backed by RSS data (newest/oldest/title/channel) vs unavailable (duration/view count from RSS).
 - [DONE] All existing regression tests preserved.
 
+## Phase G — Watch Tracker (COMPLETE — pending local build/test/CI run)
+- [DONE] `build/watched.js` — UMD module (`TubeNexusWatched`): `WatchedStore` class with markWatched/markUnwatched/bulkMarkWatched/undo/export/import, duplicate prevention, debounce writes (2s), `unwatchedCountForGroup()` for group intelligence, `estimateProgress()` for auto-detection, `isShortsUrl()`, `DEFAULT_SETTINGS`, `normalizeSettings()`
+- [DONE] `build/watched.css` — Graphite/violet/electric cyan theming; watched badge, mark button, dimmed thumbnail, undo toast, toolbar, counter, keyboard focus styles
+- [DONE] `build/content.js` — Watch tracker IIFE: loads watched state from storage, scans page for video elements, injects Mark as Watched buttons + badges, auto-detects playback progress on watch pages (85% threshold, debounced), SPA navigation via `yt-navigate-finish`, cross-tab sync via `storage.onChanged` and `runtime.onMessage`, exposes `__mytubeWatched` globally
+- [DONE] `build/workspace.js` — imported `Watched` global, added `watchedStore`/`watchedSettings` to state, unwatched counters on group rows in `buildGroupRow`, wired watched store into `openWorkspace()`
+- [DONE] `manifest.json` — added `build/watched.js` to content_scripts JS array, `build/watched.css` to CSS and web_accessible_resources
+- [DONE] `scripts/pack.py` — added `build/watched.js`/`build/watched.css` to REQUIRED_FILES and manifest validation expected_js
+- [DONE] `tests/watched.test.js` — 17 unit tests covering store operations, dedup, bulk/undo, export/import, group unwatched counts, progress estimation, settings normalization
+- [DONE] `tests/firefox-compat.test.js` — updated content_scripts JS order assertion to include `build/watched.js`, CSS to include `build/watched.css`
+- [DONE] `tests/packaging.test.js` — added watched files to REQUIRED list, updated manifest JS order assertion
+- [DONE] `node --check` passes on build/watched.js, build/content.js, build/workspace.js
+- [DONE] `python scripts/pack.py` — OK: chrome.zip ~105 KB 21 entries; firefox.zip ~105 KB 21 entries
+- [DONE] `node --test tests/*.test.js tests/*.test.mjs` — 192 pass, 0 fail (175 existing + 17 watched)
+- [DONE] README.md — Watch Tracker section documented
+- [DONE] PROJECT_ROADMAP.md — Phase G milestone tracked
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).

@@ -873,3 +873,265 @@ function withTimeout(promise, ms, what) {
   // Expose for integration from sidebar group clicks
   globalThis.__mytubeFeed = { openFeedPanel, closeFeedPanel };
 })();
+
+// ================= WATCH TRACKER =================
+// Local watched-video management integrated into YouTube UI.
+// Self-contained IIFE; reads watched state from local storage via Chrome/Firefox API.
+(function () {
+  'use strict';
+  const Watched = globalThis.TubeNexusWatched;
+  if (!Watched) return;
+
+  function ext() { return globalThis.browser || globalThis.chrome; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  const ICON = {
+    check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M12 3v21"/></svg>',
+  };
+
+  const STORAGE_KEY = Watched.STORAGE_KEY;
+  let store = null;
+  let settings = Watched.DEFAULT_SETTINGS;
+  let loaded = false;
+  let lastVideoId = null;
+  let progressTimer = null;
+  let lastMarkedTime = 0;
+
+  const VID_SEL = [
+    'ytd-video-renderer',           // home / subscriptions / search
+    'ytd-grid-video-renderer',      // grid on channel pages / feed
+    'ytd-compact-video-renderer',   // compact lists
+    'ytd-playlist-video-renderer',  // playlists
+    'ytd-reel-shelf-renderer',      // shorts shelf
+  ].join(',');
+
+  function getVideoIdFromElement(el) {
+    if (!el) return null;
+    const a = el.querySelector('a[href*="/watch?v="], a[href*="/shorts/"]');
+    if (!a) return null;
+    const m = a.getAttribute('href').match(/[?&]v=([\w-]{11})|shorts\/([\w-]{11})/);
+    if (!m) return null;
+    return m[1] || m[2];
+  }
+
+  function getChannelIdFromElement(el) {
+    if (!el) return null;
+    const a = el.querySelector('a[href*="/channel/"], a[href*="/@"]');
+    if (!a) return null;
+    const m = a.getAttribute('href').match(/\/channel\/([\w-]+)|@([\w-]+)/);
+    return m ? (m[1] || '@' + m[2]) : null;
+  }
+
+  async function loadWatched() {
+    if (loaded) return;
+    loaded = true;
+    store = new Watched.WatchedStore();
+    try {
+      const api = ext();
+      if (api && api.storage && api.storage.local) {
+        const res = await new Promise((resolve, reject) => {
+          api.storage.local.get(STORAGE_KEY, (r) => {
+            const e = api.runtime && api.runtime.lastError;
+            if (e) reject(new Error(e.message)); else resolve(r || {});
+          });
+        });
+        store.load(res);
+      }
+      const sRes = await new Promise((resolve, reject) => {
+        api.storage.local.get('mytubeWatchedSettings', (r) => {
+          const e = api.runtime && api.runtime.lastError;
+          if (e) reject(new Error(e.message)); else resolve(r || {});
+        });
+      });
+      settings = Watched.normalizeSettings(sRes['mytubeWatchedSettings']);
+    } catch (e) {
+      // storage unavailable; operate in-memory only
+    }
+    store.setSave(async (payload) => {
+      try {
+        const api = ext();
+        if (api && api.storage && api.storage.local) {
+          await new Promise((resolve, reject) => {
+            api.storage.local.set(payload, () => {
+              const e = api.runtime && api.runtime.lastError;
+              if (e) reject(new Error(e.message)); else resolve();
+            });
+          });
+        }
+      } catch (e) {}
+    });
+    // Sync settings across tabs
+    try {
+      const api = ext();
+      if (api && api.runtime && api.runtime.onMessage) {
+        api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+          if (msg && msg.type === 'mytube-watched-get-state') {
+            sendResponse({ watched: store ? store.export() : {}, settings, size: store ? store.size() : 0 });
+            return true;
+          }
+          if (msg && msg.type === 'mytube-watched-mark') {
+            handleMark(msg.videoId, msg.channelId, msg.watched).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+            return true;
+          }
+          if (msg && msg.type === 'mytube-watched-settings') {
+            settings = Watched.normalizeSettings(msg.settings || {});
+            store.scheduleSave();
+            sendResponse({ ok: true });
+            return true;
+          }
+          return false;
+        });
+      }
+      // Broadcast state changes to other tabs
+      const api2 = ext();
+      if (api2 && api2.storage && api2.storage.onChanged) {
+        api2.storage.onChanged.addListener((changes, area) => {
+          if (area === 'local' && changes[STORAGE_KEY]) {
+            try { store.load(changes[STORAGE_KEY].newValue || {}); } catch (e) {}
+          }
+          if (area === 'local' && changes['mytubeWatchedSettings']) {
+            settings = Watched.normalizeSettings(changes['mytubeWatchedSettings'].newValue || Watched.DEFAULT_SETTINGS);
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  async function handleMark(videoId, channelId, watched, watchedAt) {
+    await loadWatched();
+    if (!store) return;
+    if (watched) store.markWatched(videoId, channelId, watchedAt);
+    else store.markUnwatched(videoId);
+    refreshWatchedUI();
+  }
+
+  function isWatched(videoId) { return store ? store.isWatched(videoId) : false; }
+
+  function createWatchedBadge() {
+    const span = h('span', { class: 'mtg-watched-badge watched', 'aria-label': 'Watched', title: 'Watched', text: 'Watched' });
+    return span;
+  }
+
+  function createMarkBtn(videoId, channelId, watched) {
+    const btn = h('button', {
+      class: 'mtg-watched-btn' + (watched ? ' watched' : ''),
+      'aria-label': watched ? 'Mark as unwatched' : 'Mark as watched',
+      title: watched ? 'Mark as unwatched' : 'Mark as watched',
+      type: 'button',
+    }, [
+      h('span', { html: watched ? ICON.undo : ICON.check, class: 'ico' }),
+      h('span', { text: watched ? 'Unwatch' : 'Watched' }),
+    ]);
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      handleMark(videoId, channelId, !watched);
+    });
+    return btn;
+  }
+
+  function injectWatchedControls(el, videoId, channelId) {
+    if (!videoId) return;
+    const watched = isWatched(videoId);
+    const existing = el.querySelector('.mtg-watched-badge, .mtg-watched-btn');
+    if (existing) existing.remove();
+
+    const watchedAt = store ? (store.get(videoId) || {}).watchedAt : null;
+
+    // Add badge if watched
+    if (watched) {
+      const badge = createWatchedBadge();
+      el.appendChild(badge);
+      if (settings.dimWatched) el.classList.add('mtg-watched-thumb-dim');
+    }
+
+    // Add mark button (compact, positioned)
+    const btn = createMarkBtn(videoId, channelId, watched);
+    el.appendChild(btn);
+  }
+
+  function scanPageForVideos() {
+    document.querySelectorAll(VID_SEL).forEach((el) => {
+      const vid = getVideoIdFromElement(el);
+      const ch = getChannelIdFromElement(el);
+      if (vid) injectWatchedControls(el, vid, ch);
+    });
+  }
+
+  function refreshWatchedUI() {
+    scanPageForVideos();
+  }
+
+  function h(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k === 'html') node.innerHTML = v;
+      else if (k.startsWith('data-')) node.setAttribute(k, v);
+      else if (k === 'title') node.title = v;
+      else node.setAttribute(k, v);
+    }
+    if (children) for (const c of [].concat(children)) if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    return node;
+  }
+
+  // Auto-detect playback progress on watch pages
+  function setupAutoTracking() {
+    if (!settings.autoTrackingEnabled) return;
+    const videoEl = document.querySelector('video.html5-main-video');
+    if (!videoEl) return;
+
+    const now = Date.now();
+    if (lastVideoId === getCurrentWatchVideoId() && progressTimer) return;
+
+    lastVideoId = getCurrentWatchVideoId();
+    if (!lastVideoId) return;
+
+    progressTimer = setInterval(() => {
+      if (!settings.autoTrackingEnabled) return;
+      const pct = Watched.estimateProgress(videoEl);
+      if (pct === null) return;
+      if (pct >= settings.completionThreshold && now - lastMarkedTime > 5000) {
+        const ch = getChannelIdFromPage();
+        lastMarkedTime = now;
+        handleMark(lastVideoId, ch, true, Date.now());
+      }
+    }, 3000);
+  }
+
+  function getCurrentWatchVideoId() {
+    const m = location.href.match(/[?&]v=([\w-]{11})|shorts\/([\w-]{11})/);
+    return m ? (m[1] || m[2]) : null;
+  }
+  function getChannelIdFromPage() {
+    const el = document.querySelector('ytd-video-owner-renderer a[href*="/channel/"], ytd-video-owner-renderer a[href*="/@"]');
+    if (!el) return null;
+    const m = el.getAttribute('href').match(/\/channel\/([\w-]+)|@([\w-]+)/);
+    return m ? (m[1] || '@' + m[2]) : null;
+  }
+
+  // Initialize on load and SPA navigation
+  function initWatchTracker() {
+    loadWatched().then(() => {
+      scanPageForVideos();
+      setupAutoTracking();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initWatchTracker, { once: true });
+  else initWatchTracker();
+
+  window.addEventListener('yt-navigate-finish', () => {
+    lastVideoId = null;
+    if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+    setTimeout(initWatchTracker, 500);
+  }, true);
+
+  // Expose store + settings globally for workspace integration
+  Object.defineProperty(globalThis, '__mytubeWatched', {
+    get() { return { store, settings, loadWatched, isWatched, handleMark }; },
+    enumerable: true,
+  });
+})();

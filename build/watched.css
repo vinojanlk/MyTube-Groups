@@ -1,0 +1,270 @@
+/* watched.css - Watched history styling (TubeNexus AI identity)
+ *
+ * Graphite surfaces, violet accents, electric cyan highlights.
+ * Compact watched indicators, lightweight hover controls,
+ * accessible keyboard interactions, dark and light themes.
+ */
+.mtg-watched-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  background: #e8f0fe;
+  color: #1a73e8;
+  border: 1px solid #bbdefb;
+  white-space: nowrap;
+}
+html[dark] .mtg-watched-badge, body[dark] .mtg-watched-badge {
+  background: #1a3a5c;
+  color: #9bb8f4;
+  border-color: #3d5afe;
+}
+
+.mtg-watched-badge.watched {
+  background: #f3e8ff;
+  color: #7c4dff;
+  border-color: #c3a6ff;
+}
+html[dark] .mtg-watched-badge.watched {
+  background: #3a255c;
+  color: #c3a6ff;
+  border-color: #7c4dff;
+}
+
+.mtg-watched-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  color: #222;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+html[dark] .mtg-watched-btn {
+  background: #212121;
+  border-color: #3f3f3f;
+  color: #f1f1f1;
+}
+.mtg-watched-btn:hover {
+  background: #f2f2f2;
+  border-color: #7c4dff;
+  color: #7c4dff;
+}
+html[dark] .mtg-watched-btn:hover {
+  background: #2a2a2a;
+  border-color: #c3a6ff;
+  color: #c3a6ff;
+}
+.mtg-watched-btn.watched {
+  background: #7c4dff;
+  color: #fff;
+  border-color: #7c4dff;
+}
+.mtg-watched-btn.watched:hover {
+  background: #6a3df0;
+}
+.mtg-watched-btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mtg-watched-thumb-dim {
+  opacity: 0.45;
+  filter: grayscale(60%);
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.mtg-watched-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #e0e0e0;
+  background: #f9f9f9;
+  flex-wrap: wrap;
+}
+html[dark] .mtg-watched-toolbar {
+  background: #212121;
+  border-color: #3f3f3f;
+}
+
+.mtg-watched-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  color: #222;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+html[dark] .mtg-watched-toggle {
+  background: #212121;
+  border-color: #3f3f3f;
+  color: #f1f1f1;
+}
+.mtg-watched-toggle:hover {
+  background: #f2f2f2;
+}
+html[dark] .mtg-watched-toggle:hover {
+  background: #2a2a2a;
+}
+
+.mtg-watched-counter {
+  font-size: 12px;
+  color: #606060;
+  margin-left: auto;
+}
+html[dark] .mtg-watched-counter {
+  color: #aaa;
+}
+.mtg-watched-counter.cached {
+  color: #9aa0a6;
+  font-style: italic;
+}
+
+/* Compact inline watched pill on video cards */
+.mtg-watched-pill {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(124, 77, 255, 0.15);
+  color: #7c4dff;
+  border: 1px solid rgba(124, 77, 255, 0.35);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  user-select: none;
+}
+html[dark] .mtg-watched-pill {
+  background: rgba(124, 77, 255, 0.25);
+  color: #c3a6ff;
+  border-color: rgba(124, 77, 255, 0.45);
+}
+
+.mtg-watched-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.mtg-watched-card:hover .mtg-watched-actions,
+.mtg-watched-actions:focus-within {
+  opacity: 1;
+}
+
+.mtg-watched-action {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: #fff;
+  color: #555;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+html[dark] .mtg-watched-action {
+  background: #303030;
+  color: #aaa;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+}
+.mtg-watched-action:hover {
+  background: #e0e0e0;
+  color: #222;
+}
+html[dark] .mtg-watched-action:hover {
+  background: #404040;
+  color: #fff;
+}
+.mtg-watched-action.undo {
+  background: #7c4dff;
+  color: #fff;
+}
+.mtg-watched-action.undo:hover {
+  background: #6a3df0;
+}
+
+.mtg-watched-keyboard-hint {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
+}
+html[dark] .mtg-watched-keyboard-hint {
+  color: #888;
+}
+
+.mtg-watched-focus {
+  outline: 2px solid #7c4dff;
+  outline-offset: 2px;
+}
+
+/* Undo toast */
+.mtg-watched-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 10px 16px;
+  background: #212121;
+  color: #fff;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  font-size: 13px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: mtgWatchedSlideIn 0.2s ease;
+}
+html[dark] .mtg-watched-toast {
+  background: #212121;
+}
+@keyframes mtgWatchedSlideIn {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.mtg-watched-toast .mtg-watched-action {
+  background: #7c4dff;
+  color: #fff;
+  width: auto;
+  height: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  margin-left: auto;
+}
+
+.mtg-watched-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  text-align: center;
+  color: #606060;
+}
+html[dark] .mtg-watched-empty {
+  color: #aaa;
+}
+.mtg-watched-empty-title { font-weight: 600; margin-bottom: 4px; font-size: 15px; }
+.mtg-watched-empty-body { font-size: 13px; max-width: 320px; line-height: 1.5; }

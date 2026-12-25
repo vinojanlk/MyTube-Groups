@@ -28,11 +28,13 @@
         "build/discovery.js",
         "build/content.js",
         "build/workspace.js",
-        "build/feed.js"
+        "build/feed.js",
+        "build/watched.js"
       ],
       "css": [
         "build/content.css",
-        "build/feed.css"
+        "build/feed.css",
+        "build/watched.css"
       ],
       "run_at": "document_start"
     }
@@ -42,6 +44,7 @@
       "resources": [
         "build/content.css",
         "build/feed.css",
+        "build/watched.css",
         "icons/*"
       ],
       "matches": [

@@ -25,6 +25,8 @@ const REQUIRED = [
   'build/workspace.js',
   'build/feed.js',
   'build/feed.css',
+  'build/watched.js',
+  'build/watched.css',
   'build/background.js',
   'icons/icon_16.png',
   'icons/icon_48.png',
@@ -82,7 +84,7 @@ test('Chrome manifest uses service_worker background', () => {
   assert.strictEqual(m.background.service_worker, 'build/background.js');
   assert.ok(!m.browser_specific_settings, 'Chrome ZIP must not carry gecko settings');
   const js = m.content_scripts[0].js;
-  assert.deepStrictEqual(js, ['build/core.js', 'build/icons.js', 'build/discovery.js', 'build/content.js', 'build/workspace.js', 'build/feed.js']);
+  assert.deepStrictEqual(js, ['build/core.js', 'build/icons.js', 'build/discovery.js', 'build/content.js', 'build/workspace.js', 'build/feed.js', 'build/watched.js']);
 });
 
 test('Firefox manifest uses scripts background + gecko id', () => {

@@ -24,6 +24,7 @@
 - **Channel Radar** — Configurable activity statuses (`🟢 Active`, `🟡 Quiet`, `🔴 Inactive`, `⚪ Unknown`) with customizable thresholds, labels, colors, per-channel overrides, status filtering/sorting, and cached RSS refresh (never fabricates activity; unverified channels remain Unknown).
 - **AI Intelligence Center (optional)** — Bring-your-own Gemini API key for AI-powered channel categorization, smart tags, and nested group suggestions. Local rule-based fallback included. Your key never leaves your browser.
 - **Nexus Feed & Smart Sort** — Group-specific video feeds inside YouTube: click a sidebar group to open its dedicated feed showing latest videos from member channels (including nested subgroups), deduplicated, with grid/list views, adjustable density, smart sorting (newest/oldest/title/channel), search, refresh, and cached progressive loading. Sorting coverage is clearly indicated for metadata not available from RSS (duration, view count).
+- **Watch Tracker** — Unlimited local watched-video management: mark videos watched/unwatched, bulk mark with undo, timestamps, duplicate prevention, automatic playback-progress detection (85% default threshold), Mark as Watched controls on YouTube Home/Subscriptions/Channel/Nexus Feed cards, unwatched counters per group including nested subgroups, local-only storage with backup/restore, cross-tab sync, no data sent to Gemini.
 
 ---
 
@@ -103,6 +104,35 @@ The AI tab is entirely optional. No AI features run unless you configure them.
 
 ---
 
+## 👁️ Watch Tracker
+
+TubeNexus AI tracks watched video state locally only — no data leaves your browser, nothing is sent to Gemini, and YouTube's account-wide watch history is never modified.
+
+### What it does
+
+- **Mark watched / unwatched** — Click the Mark as Watched button on video cards (YouTube Home, Subscriptions feed, Channel pages, Nexus Feed cards). Toggle back to unwatched anytime.
+- **Bulk mark with undo** — Mark multiple videos watched in one operation; undo the entire bulk operation from the toast.
+- **Timestamps** — Every watched record stores a `watchedAt` timestamp.
+- **Duplicate prevention** — Marking an already-watched video is a no-op; no duplicate history records.
+- **Automatic watch detection** (optional) — Detects actual playback progress on watch pages. Default completion threshold: 85%. Writes are debounced (2s) to prevent repeated storage writes. Works across YouTube SPA navigation. Can be disabled in settings.
+- **Mark as Watched controls** — Compact buttons/badges on video cards with a watched badge, optional dimmed thumbnail, Hide Watched toggle, and Mark as Unwatched action. All native YouTube controls are preserved.
+- **Group intelligence** — Unwatched video counts per group, including nested subgroup channels, deduplicated. Sidebar counters update immediately. Cached counts are clearly distinguished from complete channel history.
+- **Local & private** — Watched history is stored under `myTubeWatchedData` in local storage only. Preserved during JSON backup and restore. Synchronized across open browser tabs via `storage.onChanged`.
+
+### Testing
+
+Run the full regression suite:
+
+```bash
+node --test tests/*.test.js tests/*.test.mjs
+```
+
+Baseline: **192 tests, 0 failures.** (175 pre-existing + 17 new Watch Tracker tests.)
+
+No Selenium is used. Tests run in Node directly.
+
+---
+
 ## 🗂️ Project structure
 
 ```
@@ -141,7 +171,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **136 tests, 0 failures.**
+Baseline: **192 tests, 0 failures.**
 
 No Selenium is used. Tests run in Node directly.
 

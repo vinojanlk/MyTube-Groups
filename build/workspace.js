@@ -8,6 +8,8 @@
   const Core = globalThis.MyTubeCore;
   if (!Core) { console.warn('[MyTube][workspace] core not loaded'); return; }
 
+  const Watched = globalThis.TubeNexusWatched;
+
   const ext = () => globalThis.browser || globalThis.chrome;
 
   // --- small DOM helpers ---
@@ -205,7 +207,9 @@
         filterTag: '',
         selection: new Set(),
         syncAbort: null,
-        darkMode: false
+        darkMode: false,
+        watchedStore: null,
+        watchedSettings: Watched ? Watched.DEFAULT_SETTINGS : {},
       };
       this.bind();
     }
@@ -385,7 +389,44 @@
       const iconSpan = iconHtml ? h('span', { html: iconHtml, style: 'display:inline-flex;align-items:center;flex:0 0 auto;' }) : null;
       const name = h('span', { class: 'mtg-cell-name', text: row.name, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' });
       const count = h('span', { text: String(row.channelCount), style: 'font-size:11px;color:#606060;background:#f2f2f2;padding:1px 6px;border-radius:10px;' });
-      li.appendChild(caret); if (iconSpan) li.appendChild(iconSpan); li.appendChild(name); li.appendChild(count);
+      const uwCount = h('span', { text: '—', style: 'font-size:11px;color:#9aa0a6;background:#f2f2f2;padding:1px 6px;border-radius:10px;margin-left:4px;' });
+      li.appendChild(caret); if (iconSpan) li.appendChild(iconSpan); li.appendChild(name); li.appendChild(count); li.appendChild(uwCount);
+
+      // Unwatched counter (cached vs complete)
+      const WatchedStore = this.state.watchedStore;
+      const Feed = globalThis.TubeNexusFeed;
+      if (WatchedStore && Feed) {
+        const chIds = [];
+        const g = data.groups[row.id];
+        if (g && g.channels) chIds.push(...g.channels);
+        // include descendant group channels
+        const seen = new Set([row.id]);
+        const stack = [row.id];
+        while (stack.length) {
+          const cur = stack.pop();
+          for (const [id, gg] of Object.entries(data.groups || {})) {
+            if (gg.parentId === cur && !seen.has(id)) { seen.add(id); stack.push(id); if (gg.channels) chIds.push(...gg.channels); }
+          }
+        }
+        const feedVideoIdsByChannel = {};
+        for (const cid of chIds) {
+          const ch = data.channels[cid];
+          if (ch && ch.lastPublishedAt !== null) {
+            // use cached videos if available
+            feedVideoIdsByChannel[cid] = ch._feedVideos || [];
+          }
+        }
+        const unwatched = Watched.unwatchedCountForGroup(row.id, data.groups, data.channels, WatchedStore, feedVideoIdsByChannel);
+        uwCount.textContent = unwatched + ' unwatched';
+        const _isDark = document.documentElement.hasAttribute('dark') || document.body.hasAttribute('dark');
+        uwCount.style.color = _isDark ? '#aaa' : '#606060';
+        uwCount.style.background = _isDark ? '#3f3f3f' : '#f2f2f2';
+        uwCount.style.fontSize = '11px';
+        uwCount.style.padding = '1px 6px';
+        uwCount.style.borderRadius = '10px';
+        uwCount.style.marginLeft = '4px';
+      }
+
       li.addEventListener('click', () => {
         this.state.selection.clear();
         this.switchView('channels');
@@ -962,6 +1003,15 @@
     }
     const ws = new MyTubeWorkspace();
     await ws.loadData();
+    // Wire watched store for group intelligence counters
+    const mw = globalThis.__mytubeWatched;
+    if (mw && mw.store) {
+      ws.state.watchedStore = mw.store;
+      ws.state.watchedSettings = mw.settings;
+    } else if (Watched) {
+      ws.state.watchedStore = new Watched.WatchedStore();
+      ws.state.watchedSettings = Watched.DEFAULT_SETTINGS;
+    }
     document.documentElement.appendChild(ws.host);
     globalThis.__mytubeWorkspace = ws;
     return ws;
