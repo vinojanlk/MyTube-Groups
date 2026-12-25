@@ -29,12 +29,14 @@
         "build/content.js",
         "build/workspace.js",
         "build/feed.js",
-        "build/watched.js"
+        "build/watched.js",
+        "build/deck.js"
       ],
       "css": [
         "build/content.css",
         "build/feed.css",
-        "build/watched.css"
+        "build/watched.css",
+        "build/deck.css"
       ],
       "run_at": "document_start"
     }
@@ -45,6 +47,7 @@
         "build/content.css",
         "build/feed.css",
         "build/watched.css",
+        "build/deck.css",
         "icons/*"
       ],
       "matches": [

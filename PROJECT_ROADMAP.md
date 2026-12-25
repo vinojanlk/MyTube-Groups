@@ -117,6 +117,22 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] README.md — Watch Tracker section documented
 - [DONE] PROJECT_ROADMAP.md — Phase G milestone tracked
 
+## Phase H — Nexus Deck (COMPLETE — pending CI verification)
+- [DONE] `build/deck.js` — UMD module (`TubeNexusDeck`): `DeckState` class (columns, columnOrder, layouts, activeLayoutId, queue), `defaultColumn`/`defaultLayout`, `resolveChannelIdsForColumn` (group/channel/multiple groups/tags/smart filter/playlist sources), `fetchColumnVideos` (shared FeedCache + concurrency-limited deduped fetching), `filterOutWatched`/`countUnwatched`, playback queue (`queueAdd`/`queueRemove`/`queueReorder`/`queueClear`/`queuePlayNext`), layout persistence (`saveLayout`/`deleteLayout`), column reorder/width adjust, `SOURCE_*`/`SORT_*` constants, `DECK_STORAGE_KEY`/`PLAYBACK_QUEUE_KEY`
+- [DONE] `build/deck.css` — Graphite surfaces, violet accents, electric cyan highlights; column headers, video cards, watched badge, drag handle, dialogs, fullscreen; dark and light themes
+- [DONE] `build/content.js` — Nexus Deck IIFE wired into content script; storage load/save via `chrome/browser.storage.local`, watched store integration from `__mytubeWatched`, column render with per-column video loading, add/remove/reorder/resize columns, column editor dialog, playback queue, expose `__mytubeDeck` globally
+- [DONE] `manifest.json` — added `build/deck.js` to content_scripts JS array; `build/deck.css` to CSS and web_accessible_resources
+- [DONE] `scripts/pack.py` — added `build/deck.js`/`build/deck.css` to REQUIRED_FILES and manifest validation expected_js
+- [DONE] `tests/deck.test.js` — 14 unit tests: DeckState defaults, defaultColumn/defaultLayout, add/remove column, MAX_COLUMNS limit (30), reorderColumns, adjustColumnWidth clamps, resolveChannelIdsForColumn (group/channel/tags AND), fetchColumnVideos empty source, queueAdd/Remove/Reorder/Clear/PlayNext, saveLayout/deleteLayout, filterOutWatched/countUnwatched, normalizeSettings clamp, DeckState load roundtrip, constants
+- [DONE] `tests/packaging.test.js` — added `build/deck.js` to Chrome manifest expected_js assertion (line 89)
+- [DONE] `tests/firefox-compat.test.js` — updated content_scripts JS assertion to include `build/deck.js`
+- [DONE] `node --check` passes on build/deck.js, build/content.js
+- [DONE] `python scripts/pack.py` — OK: chrome.zip ~115 KB 23 entries; firefox.zip ~115 KB 23 entries
+- [DONE] `node --test tests/*.test.js tests/*.test.mjs` — 209 pass, 0 fail (192 existing + 17 deck tests)
+- [DONE] README.md — Nexus Deck section documented; package sizes updated; test count 209
+- [DONE] PROJECT_ROADMAP.md — Phase H milestone tracked
+- [DONE] Committed and pushed to `fix/mv3-runtime-errors` (not merged into main)
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).

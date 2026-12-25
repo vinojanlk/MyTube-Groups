@@ -50,6 +50,8 @@ REQUIRED_FILES = [
     "build/feed.css",
     "build/watched.js",
     "build/watched.css",
+    "build/deck.js",
+    "build/deck.css",
     "build/background.js",
     "icons/icon_16.png",
     "icons/icon_48.png",
@@ -113,7 +115,7 @@ def _validate_manifest(manifest: dict) -> list[str]:
     if not isinstance(manifest.get("permissions"), list):
         errors.append("permissions must be an array")
     content = manifest.get("content_scripts")
-    expected_js = ["build/core.js", "build/icons.js", "build/discovery.js", "build/content.js", "build/workspace.js", "build/feed.js", "build/watched.js"]
+    expected_js = ["build/core.js", "build/icons.js", "build/discovery.js", "build/content.js", "build/workspace.js", "build/feed.js", "build/watched.js", "build/deck.js"]
     if not content or content[0].get("js") != expected_js:
         errors.append("content_scripts.js must be [build/core.js, build/icons.js, build/discovery.js, build/content.js, build/workspace.js]")
     if manifest.get("icons", {}).count if False else manifest.get("icons", {}).get("16") != "icons/icon_16.png":

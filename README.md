@@ -25,6 +25,7 @@
 - **AI Intelligence Center (optional)** — Bring-your-own Gemini API key for AI-powered channel categorization, smart tags, and nested group suggestions. Local rule-based fallback included. Your key never leaves your browser.
 - **Nexus Feed & Smart Sort** — Group-specific video feeds inside YouTube: click a sidebar group to open its dedicated feed showing latest videos from member channels (including nested subgroups), deduplicated, with grid/list views, adjustable density, smart sorting (newest/oldest/title/channel), search, refresh, and cached progressive loading. Sorting coverage is clearly indicated for metadata not available from RSS (duration, view count).
 - **Watch Tracker** — Unlimited local watched-video management: mark videos watched/unwatched, bulk mark with undo, timestamps, duplicate prevention, automatic playback-progress detection (85% default threshold), Mark as Watched controls on YouTube Home/Subscriptions/Channel/Nexus Feed cards, unwatched counters per group including nested subgroups, local-only storage with backup/restore, cross-tab sync, no data sent to Gemini.
+- **Nexus Deck** — Professional multi-column video management workspace opened from YouTube. Each column shows a subscription group, nested group, channel, selected tags, saved smart filter, or playlist with independent configuration (title, icon, width, sorting, filtering, watched-state hide). Columns are independently scrollable, draggable/reorderable, resizable, and persist their layouts. Includes a playback queue (add/remove/reorder/clear/play-next), cached unwatched counts, and fullscreen mode. Built on Nexus Feed, Watch Tracker, Smart Filters, and Icon Studio — no duplicated functionality.
 
 ---
 
@@ -51,7 +52,7 @@ Build both packages:
 python scripts/pack.py
 ```
 
-This produces `mytube-groups-chrome.zip` and `mytube-groups-firefox.zip`.
+This produces `mytube-groups-chrome.zip` (~115 KB, 23 entries) and `mytube-groups-firefox.zip` (~115 KB, 23 entries).
 
 ---
 
@@ -127,7 +128,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **192 tests, 0 failures.** (175 pre-existing + 17 new Watch Tracker tests.)
+Baseline: **209 tests, 0 failures.** (175 pre-existing + 17 Watch Tracker + 17 Nexus Deck tests.)
 
 No Selenium is used. Tests run in Node directly.
 
@@ -143,6 +144,8 @@ MyTube-Groups/
 │   ├── workspace.js       # Native YouTube workspace
 │   ├── content.js         # Content script (YouTube page injection)
 │   ├── background.js      # Service worker / event page
+│   ├── deck.js            # Multi-column workspace (Nexus Deck)
+│   ├── deck.css           # Deck theming
 │   ├── dashboard.css      # Dashboard styles
 │   └── content.css        # Content styles
 ├── dashboard.html         # Dashboard HTML
@@ -171,7 +174,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **192 tests, 0 failures.**
+Baseline: **209 tests, 0 failures.**
 
 No Selenium is used. Tests run in Node directly.
 

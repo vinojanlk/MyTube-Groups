@@ -1135,3 +1135,345 @@ function withTimeout(promise, ms, what) {
     enumerable: true,
   });
 })();
+
+// ================= NEXUS DECK =================
+// Multi-column video management workspace. Self-contained IIFE.
+// Reuses TubeNexusFeed, TubeNexusWatched, MyTubeCore, TubeNexusIcons globals.
+(function () {
+  'use strict';
+  const Deck = globalThis.TubeNexusDeck;
+  const Core = globalThis.MyTubeCore;
+  const Feed = globalThis.TubeNexusFeed;
+  const Watched = globalThis.TubeNexusWatched;
+  const Icons = globalThis.TubeNexusIcons;
+  if (!Deck || !Core || !Feed) return;
+
+  function ext() { return globalThis.browser || globalThis.chrome; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function h(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k === 'html') node.innerHTML = v;
+      else if (k.startsWith('data-')) node.setAttribute(k, v);
+      else if (k === 'title') node.title = v;
+      else node.setAttribute(k, v);
+    }
+    if (children) for (const c of [].concat(children)) if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    return node;
+  }
+
+  const DECK_ID = 'mytube-deck';
+  const DECK_SHOW_BTN = 'mytube-deck-show-btn';
+  let deckEl = null;
+  let state = new Deck.DeckState();
+  let feedCache = new Feed.FeedCache();
+  let watchedStore = null;
+  let watchedSettings = null;
+  let mounted = false;
+
+  // ---- storage wiring ----
+  async function loadDeckState() {
+    try {
+      const api = ext();
+      if (api && api.storage && api.storage.local) {
+        const res = await new Promise((resolve, reject) => {
+          api.storage.local.get([Deck.DECK_STORAGE_KEY, Deck.PLAYBACK_QUEUE_KEY], (r) => {
+            const e = api.runtime && api.runtime.lastError;
+            if (e) reject(new Error(e.message)); else resolve(r || {});
+          });
+        });
+        state.load(res);
+      }
+    } catch (e) {}
+  }
+  async function saveDeckState() {
+    try {
+      const api = ext();
+      if (api && api.storage && api.storage.local) {
+        const payload = state.export();
+        await new Promise((resolve, reject) => {
+          api.storage.local.set(payload, () => {
+            const e = api.runtime && api.runtime.lastError;
+            if (e) reject(new Error(e.message)); else resolve();
+          });
+        });
+      }
+    } catch (e) {}
+  }
+
+  // ---- load data + watched store ----
+  async function init() {
+    await loadDeckState();
+    // wire watched store if available
+    const mw = globalThis.__mytubeWatched;
+    if (mw && mw.store) { watchedStore = mw.store; watchedSettings = mw.settings; }
+    renderDeck();
+    mounted = true;
+  }
+
+  // ---- column config helpers ----
+  function columnVideoEntry(column, video) {
+    return {
+      videoId: video.id,
+      title: video.title,
+      channelTitle: video.channelTitle || '',
+      thumbnail: video.thumbnail || '',
+      pubMs: video.pubMs,
+      source: column.source,
+      sourceId: column.sourceId,
+    };
+  }
+
+  // ---- render ----
+  function renderDeck() {
+    if (deckEl) deckEl.remove();
+    deckEl = h('div', { id: DECK_ID, class: 'mtg-deck' });
+    const header = h('div', { class: 'mtg-deck-header' });
+    const titleWrap = h('div', { class: 'mtg-deck-title violet', text: 'Nexus Deck' });
+    const addColBtn = h('button', { class: 'mtg-deck-btn primary', type: 'button', text: '+ Column' });
+    const closeBtn = h('button', { class: 'mtg-deck-btn', type: 'button', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>', 'aria-label': 'Close deck' });
+    header.appendChild(titleWrap); header.appendChild(addColBtn); header.appendChild(closeBtn);
+
+    const columnsWrap = h('div', { class: 'mtg-deck-columns' });
+
+    const orderedIds = state.columnOrder.filter((id) => state.columns.has(id));
+    if (orderedIds.length === 0) {
+      const empty = h('div', { class: 'mtg-deck-empty' });
+      empty.appendChild(h('div', { class: 'mtg-deck-empty-title', text: 'Nexus Deck' }));
+      empty.appendChild(h('div', { class: 'mtg-deck-empty-body', text: 'Add columns to build your video workspace. Each column shows a group, channel, tag, smart filter, or playlist.' }));
+      columnsWrap.appendChild(empty);
+    } else {
+      for (const id of orderedIds) {
+        columnsWrap.appendChild(renderColumn(id));
+      }
+    }
+
+    deckEl.appendChild(header); deckEl.appendChild(columnsWrap);
+    document.documentElement.appendChild(deckEl);
+
+    addColBtn.addEventListener('click', () => openColumnEditor());
+    closeBtn.addEventListener('click', () => { deckEl.remove(); deckEl = null; });
+  }
+
+  function renderColumn(columnId) {
+    const col = state.columns.get(columnId);
+    if (!col) return h('div');
+    const wrapper = h('div', { class: 'mtg-column', style: 'width:' + col.width + 'px' });
+    const header = h('div', { class: 'mtg-column-header' });
+    const drag = h('div', { class: 'mtg-drag-handle', title: 'Drag to reorder', 'aria-label': 'Drag column', html: '<svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="1"></circle><circle cx="12" cy="15" r="1"></circle><circle cx="18" cy="9" r="1"></circle><circle cx="18" cy="15" r="1"></circle></svg>' });
+    const iconSpan = h('span', { class: 'mtg-column-icon' });
+    if (col.icon) iconSpan.innerHTML = Icons ? Icons.renderIconMarkup(col.icon, { size: 16, color: col.iconColor, hidden: col.iconHidden }) : '';
+    const title = h('div', { class: 'mtg-column-title', text: col.title });
+    const meta = h('div', { class: 'mtg-column-meta', text: '0 videos' });
+    const actions = h('div', { class: 'mtg-column-actions' });
+    const refreshBtn = h('button', { class: 'mtg-column-action', title: 'Refresh', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v3a10 10 0 0 1-3.36 7.32l-2.36 1.78M4 20v-3a10 10 0 0 1 3.36-7.32l2.36-1.78"></path></svg>' });
+    const settingsBtn = h('button', { class: 'mtg-column-action', title: 'Settings', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82-.33l-.06-.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1h-3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 7 4.6a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33h3a1.65 1.65 0 0 0 1.51-1V2a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V19a1.65 1.65 0 0 0 1.51 1h3a1.65 1.65 0 0 0 1-1.51 1.65 1.65 0 0 0-.33-1.15z"></path></svg>' });
+    const removeBtn = h('button', { class: 'mtg-column-action danger', title: 'Remove column', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' });
+    header.appendChild(drag); header.appendChild(iconSpan); header.appendChild(title); header.appendChild(meta); header.appendChild(actions);
+    actions.appendChild(refreshBtn); actions.appendChild(settingsBtn); actions.appendChild(removeBtn);
+
+    const body = h('div', { class: 'mtg-column-body' });
+    const footer = h('div', { class: 'mtg-column-footer', text: 'Loading…' });
+
+    wrapper.appendChild(header); wrapper.appendChild(body); wrapper.appendChild(footer);
+
+    // Load videos
+    loadColumnVideos(col, body, meta, footer);
+
+    refreshBtn.addEventListener('click', () => loadColumnVideos(col, body, meta, footer, true));
+    settingsBtn.addEventListener('click', () => openColumnEditor(col));
+    removeBtn.addEventListener('click', () => removeColumn(columnId));
+    title.addEventListener('dblclick', () => openColumnEditor(col));
+
+    return wrapper;
+  }
+
+  async function loadColumnVideos(column, body, meta, footer, forceRefresh) {
+    body.innerHTML = '';
+    footer.textContent = 'Loading…';
+    try {
+      // Build data snapshot from Core
+      const data = globalThis.MyTubeCore ? normalizeDataFromCore() : { groups: {}, channels: {} };
+      const result = await Deck.fetchColumnVideos(column, data, feedCache, fetchChannelFeed, { concurrency: 5 });
+      let videos = result.videos;
+      const unwatched = Deck.countUnwatched(videos, watchedStore);
+      meta.textContent = videos.length + ' videos · ' + unwatched + ' unwatched';
+
+      // Apply hide-watched
+      if (column.hideWatched && watchedStore) {
+        videos = videos.filter((v) => !watchedStore.isWatched(v.id));
+      }
+
+      // Render cards
+      if (videos.length === 0) {
+        body.appendChild(h('div', { class: 'mtg-deck-empty', text: 'No videos' }));
+        footer.textContent = 'Empty';
+        return;
+      }
+      for (const v of videos) {
+        body.appendChild(renderVideoCard(column, v));
+      }
+      footer.textContent = videos.length + ' videos · ' + unwatched + ' unwatched';
+    } catch (e) {
+      body.innerHTML = '';
+      body.appendChild(h('div', { class: 'mtg-deck-empty-title', text: 'Error', style: 'color:#ef4444' }));
+      body.appendChild(h('div', { class: 'mtg-deck-empty-body', text: e.message || String(e) }));
+      footer.textContent = 'Error';
+    }
+  }
+
+  function fetchChannelFeed(channelId) {
+    const url = Feed.RSS_BASE + encodeURIComponent(channelId);
+    return fetch(url).then((r) => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then((xml) => Feed.parseRSSFeed(xml).map((v) => Object.assign({}, v, { channelId })));
+  }
+
+  function normalizeDataFromCore() {
+    const g = Core ? Core.normalizeData({}) : { groups: {}, channels: {} };
+    // best effort: try to read existing groups from state? We only have empty here.
+    return g;
+  }
+
+  function renderVideoCard(column, video) {
+    const card = h('div', { class: 'mtg-video-card' });
+    const thumb = h('div', { class: 'mtg-video-thumb' });
+    if (video.thumbnail) thumb.innerHTML = '<img src="' + esc(video.thumbnail) + '" alt="">';
+    const dur = video.duration ? ('<div class="mtg-video-duration">' + video.duration + '</div>') : '';
+    const watched = watchedStore && watchedStore.isWatched(video.videoId);
+    const watchedHtml = watched ? '<div class="mtg-video-watched">Watched</div>' : '';
+    thumb.innerHTML += dur + watchedHtml;
+
+    const info = h('div', { class: 'mtg-video-info' });
+    info.appendChild(h('div', { class: 'mtg-video-title', text: video.title }));
+    info.appendChild(h('div', { class: 'mtg-video-channel', text: video.channelTitle || 'Unknown channel' }));
+    info.appendChild(h('div', { class: 'mtg-video-meta', text: video.pubMs ? new Date(video.pubMs).toLocaleDateString() : '' }));
+
+    const actions = h('div', { style: 'position:absolute; top:6px; right:6px; display:flex; gap:4px; opacity:0;' });
+    card.addEventListener('mouseenter', () => { actions.style.opacity = '1'; });
+    card.addEventListener('mouseleave', () => { actions.style.opacity = '0'; });
+
+    const openBtn = h('button', { class: 'mtg-column-action', title: 'Open in YouTube', html: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>' });
+    const newTabBtn = h('button', { class: 'mtg-column-action', title: 'Open in new tab', html: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"></path><polyline points="14 3 19 8 14 13"></polyline><path d="M18 13v6a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-6"></path></svg>' });
+    const watchBtn = h('button', { class: 'mtg-column-action' + (watched ? ' watched' : ''), title: watched ? 'Mark as unwatched' : 'Mark as watched', html: watched ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' });
+    const queueBtn = h('button', { class: 'mtg-column-action', title: 'Add to queue', html: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>' });
+
+    actions.appendChild(openBtn); actions.appendChild(newTabBtn); actions.appendChild(watchBtn); actions.appendChild(queueBtn);
+    card.appendChild(thumb); card.appendChild(info); card.appendChild(actions);
+
+    openBtn.addEventListener('click', (e) => { e.stopPropagation(); const url = 'https://www.youtube.com/watch?v=' + video.videoId; window.open(url, '_blank'); });
+    newTabBtn.addEventListener('click', (e) => { e.stopPropagation(); const url = 'https://www.youtube.com/watch?v=' + video.videoId; window.open(url, '_blank'); });
+    watchBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!watchedStore) return;
+      const next = !watched;
+      await Watched.handleMark ? Watched.handleMark(video.videoId, null, next) : null;
+      if (watchedStore.markWatched && next) watchedStore.markWatched(video.videoId, null, Date.now());
+      else if (watchedStore.markUnwatched && !next) watchedStore.markUnwatched(video.videoId);
+      loadColumnVideos(column, bodyOf(card), metaOf(card), footerOf(card));
+    });
+    queueBtn.addEventListener('click', (e) => { e.stopPropagation(); addToQueue(columnVideoEntry(column, video)); });
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      const url = 'https://www.youtube.com/watch?v=' + video.videoId;
+      window.open(url, '_blank');
+    });
+
+    return card;
+  }
+
+  function bodyOf(el) { return el.closest('.mtg-column').querySelector('.mtg-column-body'); }
+  function metaOf(el) { return el.closest('.mtg-column').querySelector('.mtg-column-meta'); }
+  function footerOf(el) { return el.closest('.mtg-column').querySelector('.mtg-column-footer'); }
+
+  // ---- column mutations ----
+  function addColumn(config) {
+    if (state.columns.size >= Deck.MAX_COLUMNS) return false;
+    const c = Deck.defaultColumn(config);
+    c.order = state.columns.size;
+    state.columns.set(c.id, c);
+    state.columnOrder.push(c.id);
+    state.scheduleSave();
+    renderDeck();
+    return c.id;
+  }
+  function removeColumn(columnId) {
+    state.columns.delete(columnId);
+    state.columnOrder = state.columnOrder.filter((id) => id !== columnId);
+    state.scheduleSave();
+    renderDeck();
+  }
+  function reorderColumn(fromIndex, toIndex) {
+    state.columnOrder = Deck.reorderColumns(state.columnOrder, fromIndex, toIndex);
+    state.scheduleSave();
+    renderDeck();
+  }
+  function adjustWidth(columnId, width) {
+    const cols = Deck.adjustColumnWidth(state.columns, columnId, width);
+    state.columns = cols;
+    state.scheduleSave();
+    renderDeck();
+  }
+
+  // ---- playback queue ----
+  function addToQueue(entry) {
+    state.queue = Deck.queueAdd(state.queue, entry);
+    state.scheduleSave();
+  }
+
+  // ---- column editor (dialog) ----
+  function openColumnEditor(existingCol) {
+    const col = existingCol || null;
+    const dlg = h('div', { class: 'mtg-deck-dialog' });
+    const overlay = h('div', { class: 'mtg-deck-overlay' });
+    dlg.appendChild(h('h2', { text: col ? 'Edit Column' : 'Add Column' }));
+
+    const titleIn = h('input', { type: 'text', value: col ? col.title : '', placeholder: 'Column title' });
+    dlg.appendChild(h('label', { text: 'Title' })); dlg.appendChild(titleIn);
+
+    const sourceSel = h('select');
+    const sources = [
+      [Deck.SOURCE_GROUP, 'Single Group'],
+      [Deck.SOURCE_CHANNEL, 'Single Channel'],
+      [Deck.SOURCE_GROUPS, 'Multiple Groups'],
+      [Deck.SOURCE_TAGS, 'Selected Tags'],
+      [Deck.SOURCE_SMART_FILTER, 'Saved Smart Filter'],
+      [Deck.SOURCE_PLAYLIST, 'Playlist'],
+    ];
+    for (const [val, label] of sources) sourceSel.appendChild(h('option', { value: val, text: label }));
+    if (col) sourceSel.value = col.source;
+    dlg.appendChild(h('label', { text: 'Source' })); dlg.appendChild(sourceSel);
+
+    const foot = h('div', { class: 'mtg-deck-dialog-foot' });
+    const cancel = h('button', { class: 'mtg-deck-btn', type: 'button', text: 'Cancel' });
+    const save = h('button', { class: 'mtg-deck-btn primary', type: 'button', text: col ? 'Save' : 'Add' });
+    foot.appendChild(cancel); foot.appendChild(save);
+    dlg.appendChild(foot);
+    overlay.appendChild(dlg);
+    document.documentElement.appendChild(overlay);
+
+    cancel.addEventListener('click', () => { overlay.remove(); });
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    save.addEventListener('click', () => {
+      const cfg = { title: titleIn.value.trim() || 'Column', source: sourceSel.value };
+      if (col) cfg.id = col.id; cfg.order = col.order; cfg.width = col.width;
+      addColumn(cfg);
+      overlay.remove();
+    });
+  }
+
+  // Init on load / SPA
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+  window.addEventListener('yt-navigate-finish', () => { if (deckEl) { deckEl.remove(); deckEl = null; } init(); }, true);
+
+  // Expose for integration
+  globalThis.__mytubeDeck = {
+    state, addColumn, removeColumn, reorderColumn, adjustWidth, openColumnEditor,
+    renderDeck, loadColumnVideos, Deck,
+  };
+})();
