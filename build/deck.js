@@ -26,6 +26,7 @@
   const SOURCE_TAGS = 'tags';
   const SOURCE_SMART_FILTER = 'smartFilter';
   const SOURCE_PLAYLIST = 'playlist';
+  const SOURCE_COMMUNITY_POSTS = 'communityPosts';
 
   const SORT_NEWEST = 'newest';
   const SORT_OLDEST = 'oldest';
@@ -206,6 +207,9 @@
           }
         }
       }
+    } else if (s === SOURCE_COMMUNITY_POSTS) {
+      // Community posts are not tied to channel IDs; resolved separately via TubeNexusCommunity.
+      // No channel IDs to add here.
     }
     return [...ch];
   }
@@ -317,7 +321,7 @@
     DEFAULT_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     MAX_COLUMNS,
-    SOURCE_GROUP, SOURCE_CHANNEL, SOURCE_GROUPS, SOURCE_TAGS, SOURCE_SMART_FILTER, SOURCE_PLAYLIST,
+    SOURCE_GROUP, SOURCE_CHANNEL, SOURCE_GROUPS, SOURCE_TAGS, SOURCE_SMART_FILTER, SOURCE_PLAYLIST, SOURCE_COMMUNITY_POSTS,
     SORT_NEWEST, SORT_OLDEST, SORT_TITLE, SORT_CHANNEL,
     defaultColumn, defaultLayout,
     DeckState,

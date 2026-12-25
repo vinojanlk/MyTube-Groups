@@ -133,6 +133,22 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] PROJECT_ROADMAP.md — Phase H milestone tracked
 - [DONE] Committed and pushed to `fix/mv3-runtime-errors` (not merged into main)
 
+## Phase I — Community Pulse (COMPLETE — pending CI verification)
+- [DONE] `build/community.js` — UMD module (`TubeNexusCommunity`): `fetchCommunityPosts` returning clearly labeled SOURCE_FALLBACK with no fabricated data; `parseCommunityPost`, `dedupeCommunityPosts`, `filterCommunityPosts`, `sortCommunityPosts` helpers; `CommunityCache` TTL-based caching; `CommunityReadStore` for read/unread state separate from watched history; `channelPostsUrl` for manual channel Posts browsing; concurrency-limited multi-channel fetching with deduplication; `DEFAULT_TTL_MS` (10 min), `DEFAULT_CONCURRENCY` (5); `SOURCE_FALLBACK`/`SOURCE_OFFICIAL` constants; `POST_STATUS_READ`/`POST_STATUS_UNREAD`
+- [DONE] `build/community.css` — Graphite/violet/electric cyan theming; post cards with avatar, channel name, pub date, read/unread badge, expandable text, image previews, engagement metadata, mark read/unread actions, open-on-YouTube button; empty/loading/fallback states; dark and light themes
+- [DONE] `build/workspace.js` — Added 'posts' tab to tabDefs, `renderPosts(panel)` method following renderFeed pattern; group selector; search; refresh; read/unread mark controls; per-post mark-as-read toggle; Open on YouTube buttons; fallback notice explaining no authorized public community posts data source
+- [DONE] `build/deck.js` — Added `SOURCE_COMMUNITY_POSTS` constant exported; handled in `resolveChannelIdsForColumn` (no channel IDs for community posts source)
+- [DONE] `manifest.json` — Added `build/community.js` to content_scripts JS array; `build/community.css` to CSS and web_accessible_resources
+- [DONE] `scripts/pack.py` — Added `build/community.js`/`build/community.css` to REQUIRED_FILES and manifest validation expected_js
+- [DONE] `tests/community.test.js` — 21 unit tests: constants, URL building, parsing, defaults, dedup, filtering (query/channel/status/date), sorting (newest/oldest), cache set/get/clear, read store mark/isRead/unread/export/import, defaultFetchFn empty fallback, fetchGroupCommunityPosts empty/dedup/cancellation/nested subgroups
+- [DONE] `tests/packaging.test.js` — Added community.js/css to REQUIRED list; updated manifest JS order assertion
+- [DONE] `tests/firefox-compat.test.js` — Updated content_scripts JS assertion to include build/community.js; CSS assertion to include build/community.css
+- [DONE] `node --check` passes on build/community.js, build/workspace.js, build/deck.js
+- [DONE] `python scripts/pack.py` — OK: chrome.zip ~122 KB 25 entries; firefox.zip ~122 KB 25 entries
+- [DONE] `node --test tests/*.test.js tests/*.test.mjs` — 230 pass, 0 fail (209 existing + 21 community tests)
+- [DONE] README.md — Community Pulse section documented; package sizes updated; test count 230
+- [DONE] PROJECT_ROADMAP.md — Phase I milestone tracked
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).

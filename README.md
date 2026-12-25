@@ -26,6 +26,7 @@
 - **Nexus Feed & Smart Sort** — Group-specific video feeds inside YouTube: click a sidebar group to open its dedicated feed showing latest videos from member channels (including nested subgroups), deduplicated, with grid/list views, adjustable density, smart sorting (newest/oldest/title/channel), search, refresh, and cached progressive loading. Sorting coverage is clearly indicated for metadata not available from RSS (duration, view count).
 - **Watch Tracker** — Unlimited local watched-video management: mark videos watched/unwatched, bulk mark with undo, timestamps, duplicate prevention, automatic playback-progress detection (85% default threshold), Mark as Watched controls on YouTube Home/Subscriptions/Channel/Nexus Feed cards, unwatched counters per group including nested subgroups, local-only storage with backup/restore, cross-tab sync, no data sent to Gemini.
 - **Nexus Deck** — Professional multi-column video management workspace opened from YouTube. Each column shows a subscription group, nested group, channel, selected tags, saved smart filter, or playlist with independent configuration (title, icon, width, sorting, filtering, watched-state hide). Columns are independently scrollable, draggable/reorderable, resizable, and persist their layouts. Includes a playback queue (add/remove/reorder/clear/play-next), cached unwatched counts, and fullscreen mode. Built on Nexus Feed, Watch Tracker, Smart Filters, and Icon Studio — no duplicated functionality.
+- **Community Pulse** — Dedicated community posts interface integrated with Nexus Groups, Nexus Feed and Nexus Deck. Each group shows community posts from member channels with read/unread tracking, refresh, search, and channel Posts page links. No authorized public data source exists for YouTube community posts, so posts are shown via clearly labeled channel Posts page links (no fabricated data).
 
 ---
 
@@ -52,7 +53,7 @@ Build both packages:
 python scripts/pack.py
 ```
 
-This produces `mytube-groups-chrome.zip` (~115 KB, 23 entries) and `mytube-groups-firefox.zip` (~115 KB, 23 entries).
+This produces `mytube-groups-chrome.zip` (~122 KB, 25 entries) and `mytube-groups-firefox.zip` (~122 KB, 25 entries).
 
 ---
 
@@ -128,7 +129,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **209 tests, 0 failures.** (175 pre-existing + 17 Watch Tracker + 17 Nexus Deck tests.)
+Baseline: **230 tests, 0 failures.** (175 pre-existing + 17 Watch Tracker + 17 Nexus Deck + 21 Community Pulse tests.)
 
 No Selenium is used. Tests run in Node directly.
 

@@ -29,9 +29,9 @@ test('firefox: content_scripts run_at document_start and correct load order', ()
   const m = readManifest();
   const cs = m.content_scripts[0];
   assert.ok(cs.matches.includes('https://www.youtube.com/*'));
-  assert.deepStrictEqual(cs.js, ['build/core.js', 'build/icons.js', 'build/discovery.js', 'build/content.js', 'build/workspace.js', 'build/feed.js', 'build/watched.js', 'build/deck.js']);
+  assert.deepStrictEqual(cs.js, ['build/core.js', 'build/icons.js', 'build/discovery.js', 'build/content.js', 'build/workspace.js', 'build/feed.js', 'build/watched.js', 'build/deck.js', 'build/community.js']);
   assert.strictEqual(cs.run_at, 'document_start');
-  assert.ok(Array.isArray(cs.css) && cssIncludes(cs.css, 'build/content.css') && cssIncludes(cs.css, 'build/feed.css') && cssIncludes(cs.css, 'build/watched.css'));
+  assert.ok(Array.isArray(cs.css) && cssIncludes(cs.css, 'build/content.css') && cssIncludes(cs.css, 'build/feed.css') && cssIncludes(cs.css, 'build/watched.css') && cssIncludes(cs.css, 'build/community.css'));
 });
 
 function cssIncludes(css, rel) {

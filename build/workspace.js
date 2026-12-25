@@ -241,6 +241,7 @@
         { id: 'groups', label: 'Groups', icon: ICON.groups },
         { id: 'channels', label: 'Channels', icon: ICON.channels },
         { id: 'tags', label: 'Tags', icon: ICON.tags },
+        { id: 'posts', label: 'Posts', icon: ICON.play },
         { id: 'backup', label: 'Backup', icon: ICON.backup },
         { id: 'settings', label: 'Settings', icon: ICON.settings },
         { id: 'feed', label: 'Feed', icon: ICON.play }
@@ -283,6 +284,7 @@
       else if (v === 'backup') this.renderBackup(panel);
       else if (v === 'settings') this.renderSettings(panel);
       else if (v === 'feed') this.renderFeed(panel);
+      else if (v === 'posts') this.renderPosts(panel);
     }
 
     switchView(id) {
@@ -985,6 +987,212 @@
         this.renderChannels(panel);
         toast(this.shadow, 'Removed from all groups');
       } catch (e) { toast(this.shadow, e.message || 'Remove failed', 'error'); }
+    }
+
+    // ---- render posts (Community Pulse fallback) ----
+    async renderPosts(panel) {
+      panel.textContent = '';
+      const Community = globalThis.TubeNexusCommunity;
+      if (!Community) {
+        panel.appendChild(h('h2', { text: 'Community Posts' }));
+        panel.appendChild(h('div', { class: 'mtg-empty', text: 'Community module not loaded. Please reload the extension.' }));
+        return;
+      }
+
+      panel.appendChild(h('h2', { text: 'Community Posts' }));
+
+      const notice = h('div', { class: 'mtg-fallback-notice' }, [
+        h('span', { text: 'No authorized public feed for YouTube community posts.' }),
+        h('span', { text: 'Links open each channel’s Posts page on YouTube.' })
+      ]);
+      panel.appendChild(notice);
+
+      const toolbar = h('div', { class: 'mtg-toolbar' });
+      const searchWrap = h('div', { class: 'mtg-search-wrap', html: '<span class="mtg-search-ico">' + ICON.search + '</span><input class="mtg-search" type="search" placeholder="Search posts">' });
+      toolbar.appendChild(searchWrap);
+      const refreshBtn = h('button', { class: 'mtg-btn secondary', html: ICON.sync + '<span>Refresh</span>', type: 'button' });
+      toolbar.appendChild(refreshBtn);
+      panel.appendChild(toolbar);
+
+      const readControls = h('div', { class: 'mtg-read-controls' });
+      const markAllBtn = h('button', { class: 'mtg-btn small', text: 'Mark all read', type: 'button' });
+      const unreadOnlyBtn = h('button', { class: 'mtg-btn small', text: 'Unread only', type: 'button' });
+      const countBadge = h('span', { class: 'mtg-count-badge', text: '0 posts' });
+      readControls.appendChild(countBadge); readControls.appendChild(markAllBtn); readControls.appendChild(unreadOnlyBtn);
+      panel.appendChild(readControls);
+
+      const postsBody = h('div', { id: 'mtg-workspace-posts-body', style: 'min-height:400px;' });
+      panel.appendChild(postsBody);
+
+      const data = this.state.data || { groups: {}, channels: {}, tags: {} };
+      const groups = Object.values(data.groups || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      const selWrap = h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:14px;' });
+      const label = h('span', { text: 'Group:', style: 'font-size:12px;color:#606060;white-space:nowrap;' });
+      const select = h('select', { class: 'mtg-dialog-input', style: 'width:220px;' });
+      const defaultOpt = h('option', { value: '', text: 'Select a group…' });
+      select.appendChild(defaultOpt);
+      for (const g of groups) {
+        select.appendChild(h('option', { value: g.id, text: g.name }));
+      }
+      selWrap.appendChild(label); selWrap.appendChild(select);
+      panel.appendChild(selWrap);
+
+      let abortCtrl = null;
+      let currentPosts = [];
+      let unreadOnly = false;
+      let readStore = null;
+
+      // Wire up read store if available
+      const CommunityReadStore = Community.CommunityReadStore;
+      if (CommunityReadStore) {
+        readStore = new CommunityReadStore();
+        // Load existing read state from storage
+        const api = ext();
+        if (api && api.storage) {
+          api.storage.local.get(Community.STORAGE_KEY, (res) => {
+            const e = api.runtime && api.runtime.lastError;
+            if (!e && res && res[Community.STORAGE_KEY]) {
+              readStore.load(res);
+              refreshCount();
+            }
+          });
+        }
+      }
+
+      function refreshCount() {
+        let total = currentPosts.length;
+        if (unreadOnly) total = currentPosts.filter((p) => !(readStore && readStore.isRead(p.id))).length;
+        countBadge.textContent = total + ' post' + (total === 1 ? '' : 's');
+      }
+
+      const render = () => {
+        postsBody.textContent = '';
+        let list = currentPosts;
+        if (unreadOnly && readStore) {
+          list = list.filter((p) => !readStore.isRead(p.id));
+        }
+        if (!list.length) {
+          postsBody.appendChild(h('div', { class: 'mtg-empty', text: 'No community posts found.' }));
+          return;
+        }
+        const grid = h('div', { class: 'mtg-posts-grid' });
+        for (const p of list) {
+          grid.appendChild(renderPostCard(p, data));
+        }
+        postsBody.appendChild(grid);
+        refreshCount();
+      };
+
+      const renderPostCard = (p, data) => {
+        const card = h('div', { class: 'mtg-post-card' });
+        const header = h('div', { class: 'mtg-post-header' });
+        const avatar = h('img', { class: 'mtg-post-avatar', src: p.channelAvatar || '', alt: '' });
+        avatar.onerror = function () { this.style.display = 'none'; };
+        const info = h('div', { class: 'mtg-post-info' });
+        const channelRow = h('div', { style: 'display:flex;align-items:center;gap:6px;' });
+        const channelName = h('span', { class: 'mtg-post-channel', text: p.channelName || p.channelId });
+        const date = h('span', { class: 'mtg-post-date', text: p.pubMs ? new Date(p.pubMs).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '' });
+        channelRow.appendChild(channelName); channelRow.appendChild(date);
+        info.appendChild(channelRow);
+
+        const readBadge = h('span', { class: 'mtg-read-badge ' + (readStore && readStore.isRead(p.id) ? 'read' : 'unread'), text: (readStore && readStore.isRead(p.id) ? 'Read' : 'Unread') });
+        header.appendChild(avatar); header.appendChild(info); header.appendChild(readBadge);
+
+        const text = h('div', { class: 'mtg-post-text', text: p.text || '(no text)' });
+
+        const imagesWrap = h('div', { class: 'mtg-post-images' });
+        for (const img of p.images || []) {
+          imagesWrap.appendChild(h('img', { class: 'mtg-post-image', src: img, alt: '' }));
+        }
+
+        const engagement = h('div', { class: 'mtg-post-engagement' });
+        engagement.appendChild(h('span', { text: p.engagement && p.engagement.likes ? '\uD83D\uDC4D ' + p.engagement.likes : '' }));
+        engagement.appendChild(h('span', { text: p.engagement && p.engagement.comments ? '\uD83D\uDCC8 ' + p.engagement.comments : '' }));
+
+        const actions = h('div', { class: 'mtg-post-actions' });
+        const markBtn = h('button', { class: 'mtg-post-action-btn', 'aria-label': readStore && readStore.isRead(p.id) ? 'Mark unread' : 'Mark read', title: readStore && readStore.isRead(p.id) ? 'Mark unread' : 'Mark read', html: (readStore && readStore.isRead(p.id) ? ICON.check : ICON.cancel) });
+        markBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (readStore) {
+            if (readStore.isRead(p.id)) readStore.markUnread(p.id); else readStore.markRead(p.id);
+            readBadge.textContent = readStore.isRead(p.id) ? 'Read' : 'Unread';
+            readBadge.className = 'mtg-read-badge ' + (readStore.isRead(p.id) ? 'read' : 'unread');
+            refreshCount();
+          }
+        });
+        const openBtn = h('button', { class: 'mtg-btn-open mtg-btn', text: 'Open on YouTube', type: 'button' });
+        openBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (p.postUrl) window.open(p.postUrl, '_blank');
+        });
+        actions.appendChild(markBtn); actions.appendChild(openBtn);
+
+        card.appendChild(header); card.appendChild(text); if (p.images && p.images.length) card.appendChild(imagesWrap); card.appendChild(engagement); card.appendChild(actions);
+
+        card.addEventListener('click', () => {
+          if (p.postUrl) window.open(p.postUrl, '_blank');
+        });
+
+        return card;
+      };
+
+      const load = async (groupId) => {
+        abortCtrl?.abort();
+        abortCtrl = new AbortController();
+        postsBody.textContent = '';
+        postsBody.appendChild(h('div', { class: 'mtg-loading' }, [
+          h('div', { class: 'mtg-spinner' }),
+          h('p', { text: 'Loading community posts…' })
+        ]));
+
+        const fetchFn = async (channelId) => {
+          // Community posts: no authorized public data source. Return clearly labeled fallback.
+          return Community.defaultFetchFn(channelId);
+        };
+
+        try {
+          const result = await Community.fetchGroupCommunityPosts(data.groups, groupId, fetchFn, { signal: abortCtrl.signal, concurrency: Community.DEFAULT_CONCURRENCY });
+          currentPosts = result.posts;
+          render();
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+          postsBody.textContent = '';
+          postsBody.appendChild(h('div', { class: 'mtg-empty', text: 'Failed to load: ' + esc(e.message || String(e)) }));
+        }
+      };
+
+      select.addEventListener('change', () => {
+        const gid = select.value;
+        if (!gid) { currentPosts = []; postsBody.textContent = ''; refreshCount(); return; }
+        load(gid);
+      });
+
+      refreshBtn.addEventListener('click', () => {
+        const gid = select.value;
+        if (gid) load(gid);
+      });
+
+      const searchInput = searchWrap.querySelector('input');
+      searchInput.addEventListener('input', () => {
+        const q = searchInput.value.trim().toLowerCase();
+        const filtered = Community.filterCommunityPosts(currentPosts, { query: q });
+        currentPosts = filtered;
+        render();
+      });
+
+      markAllBtn.addEventListener('click', async () => {
+        if (!readStore) return;
+        for (const p of currentPosts) readStore.markRead(p.id);
+        readStore.flush();
+        render();
+        toast(this.shadow, 'Marked all as read');
+      });
+
+      unreadOnlyBtn.addEventListener('click', () => {
+        unreadOnly = !unreadOnly;
+        unreadOnlyBtn.textContent = unreadOnly ? 'All posts' : 'Unread only';
+        render();
+      });
     }
 
     bind() {

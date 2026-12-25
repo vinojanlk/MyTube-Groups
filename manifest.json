@@ -30,13 +30,15 @@
         "build/workspace.js",
         "build/feed.js",
         "build/watched.js",
-        "build/deck.js"
+        "build/deck.js",
+        "build/community.js"
       ],
       "css": [
         "build/content.css",
         "build/feed.css",
         "build/watched.css",
-        "build/deck.css"
+        "build/deck.css",
+        "build/community.css"
       ],
       "run_at": "document_start"
     }
@@ -48,6 +50,7 @@
         "build/feed.css",
         "build/watched.css",
         "build/deck.css",
+        "build/community.css",
         "icons/*"
       ],
       "matches": [
