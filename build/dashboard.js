@@ -77,7 +77,7 @@ const els = {
   btnExpand: $('btnExpand'),
   btnTheme: $('btnTheme'),
   themeLabel: $('themeLabel'),
-  navItems: [].slice.call(document.querySelectorAll('.nav-item[data-view]')),
+  navItems: [],
 
   // AI Intelligence Center
   navAI: $('navAI'),
@@ -2231,6 +2231,8 @@ function applyTheme(dark) {
 /* -------------------------------------------------------------- wiring */
 
 function wireEvents() {
+  // Capture nav items now that DOM is ready (module top-level capture runs before body parses).
+  els.navItems = [].slice.call(document.querySelectorAll('.nav-item[data-view]'));
   for (const item of els.navItems) {
     item.addEventListener('click', () => setView(item.dataset.view));
   }
@@ -2939,6 +2941,12 @@ async function boot() {
   state.snapshotStore.load(rawSnap);
 
   applyTheme(state.data.settings.darkMode !== false);
+
+  // Popup mode: when opened as a browser action popup, the viewport is small.
+  // Collapse to single-column layout and constrain height.
+  if (window.outerWidth < 700 || window.outerHeight < 700) {
+    document.body.classList.add('popup-mode');
+  }
 
   wireEvents();
   renderAll();

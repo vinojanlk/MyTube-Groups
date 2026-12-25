@@ -96,6 +96,8 @@ def _manifest_for_browser(base: dict, browser: str) -> dict:
         manifest.update(FIREFOX_BACKGROUND)
         manifest.pop("browser_specific_settings", None) if False else None
         manifest["browser_specific_settings"] = FIREFOX_BACKGROUND["browser_specific_settings"]
+        # Firefox does not support version_name; remove it if present.
+        manifest.pop("version_name", None)
     else:
         manifest.update(CHROME_BACKGROUND)
         manifest.pop("browser_specific_settings", None)

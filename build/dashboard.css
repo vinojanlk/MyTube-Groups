@@ -608,6 +608,31 @@ dialog.modal.wide { width: min(560px, calc(100vw - 32px)); }
   .topbar-meta { display: none; }
 }
 
+/* ---------- popup mode (browser action popup) ---------- */
+body.popup-mode .app {
+  grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr);
+}
+body.popup-mode .brand-text,
+body.popup-mode .nav-label,
+body.popup-mode .nav-count { display: none; }
+body.popup-mode .brand { justify-content: center; padding-inline: 0; }
+body.popup-mode .nav-item { justify-content: center; padding-inline: 0; }
+body.popup-mode .sidebar-foot { display: none; }
+body.popup-mode .topbar { padding: 0 10px; height: 48px; }
+body.popup-mode .search { max-width: 100%; }
+body.popup-mode .views { padding: 12px; gap: 10px; }
+body.popup-mode .groups-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+body.popup-mode .view { gap: 12px; }
+body.popup-mode .btn { padding: 6px 10px; font-size: 13px; white-space: normal; }
+body.popup-mode .field-row { flex-direction: column; align-items: stretch; }
+body.popup-mode .view-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+body.popup-mode .panel-head { padding: 10px 14px; }
+body.popup-mode h1 { font-size: 16px; }
+body.popup-mode h2 { font-size: 14px; }
+body.popup-mode .pane { padding: 12px; min-height: auto; }
+body.popup-mode .tree { max-height: 40vh; }
+body.popup-mode .modal { width: min(400px, calc(100vw - 24px)); }
+
 /* ---------- AI Intelligence Center ---------- */
 .field-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .ai-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

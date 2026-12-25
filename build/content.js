@@ -129,10 +129,7 @@ function withTimeout(promise, ms, what) {
     if (mountingGuide) return; // prevent concurrent executions
     mountingGuide = true;
     try {
-      // --- Duplicate prevention (Defect 1): always dedup FIRST, before any mount.
-      // Firefox runs isolated content-script instances; each instance has its own
-      // registry/mutex, so cross-instance duplication is only prevented by
-      // removing extra DOM containers here, at the start of every render.
+      // Duplicate prevention: dedup first, before any mount.
       const dupes = document.querySelectorAll('#' + IDS.guide);
       for (let i = 1; i < dupes.length; i++) {
         dupes[i].remove();
@@ -142,6 +139,13 @@ function withTimeout(promise, ms, what) {
       const existing = document.getElementById(IDS.guide);
       if (existing) {
         // Reuse the single surviving container; refresh contents from storage.
+        await refreshGuide();
+        mountingGuide = false;
+        return;
+      }
+
+      // If registry already claims the guide mount, another instance owns it — just refresh.
+      if (registry.has('guide')) {
         await refreshGuide();
         mountingGuide = false;
         return;
@@ -157,7 +161,7 @@ function withTimeout(promise, ms, what) {
       const section = buildGuideSection(data);
       // Insert at top of the guide content to feel native but non-destructive
       mount.insertBefore(section, mount.firstChild);
-      if (!registry.claim('guide', section)) { /* keep DOM node anyway */ }
+      registry.claim('guide', section);
       diag('renderGuide: sidebar mounted', { mountSelector: mount.tagName + '#' + (mount.id||'') });
     } finally {
       mountingGuide = false;
