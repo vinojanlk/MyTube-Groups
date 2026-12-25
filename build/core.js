@@ -8,6 +8,60 @@
 
   const STORAGE_KEY = 'myTubeGroupsData';
   const DEFAULT_SETTINGS = { autoFetchInterval: 30, hideWatchedByDefault: true, darkMode: true };
+  const DEFAULT_RADAR_CONFIG = {
+    activeDays: 14,
+    quietDays: 60,
+    statuses: {
+      active: { id: 'active', label: 'Active', icon: '🟢', color: '#22c55e' },
+      quiet: { id: 'quiet', label: 'Quiet', icon: '🟡', color: '#eab308' },
+      inactive: { id: 'inactive', label: 'Inactive', icon: '🔴', color: '#ef4444' },
+      unknown: { id: 'unknown', label: 'Unknown', icon: '⚪', color: '#94a3b8' }
+    }
+  };
+
+  function normalizeRadarConfig(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const activeDays = Number.isFinite(Number(src.activeDays)) && Number(src.activeDays) > 0 ? Number(src.activeDays) : DEFAULT_RADAR_CONFIG.activeDays;
+    const quietDays = Number.isFinite(Number(src.quietDays)) && Number(src.quietDays) > activeDays ? Number(src.quietDays) : Math.max(activeDays + 1, DEFAULT_RADAR_CONFIG.quietDays);
+    const statuses = {};
+    for (const key of ['active', 'quiet', 'inactive', 'unknown']) {
+      const base = DEFAULT_RADAR_CONFIG.statuses[key];
+      const custom = src.statuses && src.statuses[key] && typeof src.statuses[key] === 'object' ? src.statuses[key] : {};
+      statuses[key] = {
+        id: key,
+        label: String(custom.label || base.label).trim() || base.label,
+        icon: String(custom.icon || base.icon),
+        color: /^#[0-9a-f]{3,8}$/i.test(String(custom.color || '')) ? custom.color : base.color
+      };
+    }
+    return { activeDays, quietDays, statuses };
+  }
+
+  function resolveChannelStatus(channel, radarConfig, now) {
+    const cfg = normalizeRadarConfig(radarConfig);
+    const ch = channel || {};
+    const refNow = Number.isFinite(now) ? now : Date.now();
+    const validIds = ['active', 'quiet', 'inactive', 'unknown'];
+
+    if (ch.statusOverride && validIds.includes(ch.statusOverride)) {
+      const meta = cfg.statuses[ch.statusOverride];
+      return { id: meta.id, label: meta.label, icon: meta.icon, color: meta.color, isOverride: true, daysSince: null };
+    }
+
+    const published = Number.isFinite(ch.lastPublishedAt) ? ch.lastPublishedAt : null;
+    if (published === null) {
+      const meta = cfg.statuses.unknown;
+      return { id: 'unknown', label: meta.label, icon: meta.icon, color: meta.color, isOverride: false, daysSince: null };
+    }
+
+    const daysSince = Math.max(0, (refNow - published) / 86400000);
+    let statusId = 'inactive';
+    if (daysSince <= cfg.activeDays) statusId = 'active';
+    else if (daysSince <= cfg.quietDays) statusId = 'quiet';
+
+    const meta = cfg.statuses[statusId];
+    return { id: statusId, label: meta.label, icon: meta.icon, color: meta.color, isOverride: false, daysSince };
+  }
 
   function uid(prefix) {
     return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
@@ -52,6 +106,8 @@
         tags: Array.isArray(c.tags) ? [...new Set(c.tags)] : [],
         watched: [...new Set(watched)],
         lastFetched: c.lastFetched || null,
+        lastPublishedAt: Number.isFinite(c.lastPublishedAt) ? c.lastPublishedAt : null,
+        statusOverride: (c.statusOverride && ['active', 'quiet', 'inactive', 'unknown'].includes(c.statusOverride)) ? c.statusOverride : '',
         aiCategorized: Boolean(c.aiCategorized),
         aiCacheKey: c.aiCacheKey ? String(c.aiCacheKey) : ''
       };
@@ -483,17 +539,98 @@
     };
   }
 
-  // Filter/sort channels for the channels table.
+  // Filter/sort channels for the channels table (supports unlimited boolean smart filters + Channel Radar).
   function filterChannels(channels, opts) {
     const o = opts || {};
     const q = String(o.query || '').trim().toLowerCase();
+
+    const incGroups = Array.isArray(o.groupIds) ? o.groupIds.filter(Boolean) : [];
+    if (o.groupId && !incGroups.includes(o.groupId)) incGroups.push(o.groupId);
+    const excGroups = Array.isArray(o.excludeGroupIds) ? o.excludeGroupIds.filter(Boolean) : [];
+
+    const incTags = Array.isArray(o.tagIds) ? o.tagIds.filter(Boolean) : [];
+    if (o.tagId && !incTags.includes(o.tagId)) incTags.push(o.tagId);
+    const excTags = Array.isArray(o.excludeTagIds) ? o.excludeTagIds.filter(Boolean) : [];
+
+    const statusSet = new Set(
+      (Array.isArray(o.statusIds) ? o.statusIds : (o.status ? [o.status] : [])).filter(Boolean)
+    );
+
+    const groupMode = o.groupMode === 'all' ? 'all' : 'any';
+    const tagMode = o.tagMode === 'all' ? 'all' : 'any';
+    const unassignedOnly = Boolean(o.unassignedOnly);
+    const uncategorizedOnly = Boolean(o.uncategorizedOnly);
+    const radarCfg = o.radarConfig ? normalizeRadarConfig(o.radarConfig) : DEFAULT_RADAR_CONFIG;
+    const now = Number.isFinite(o.now) ? o.now : Date.now();
+    const needStatus = statusSet.size > 0 || o.sort === 'status';
+
+    const statusCache = needStatus ? new Map() : null;
+    const getStatus = (c) => {
+      if (statusCache && statusCache.has(c.id)) return statusCache.get(c.id);
+      const s = resolveChannelStatus(c, radarCfg, now);
+      if (statusCache) statusCache.set(c.id, s);
+      return s;
+    };
+
     let list = Object.values(channels || {});
-    if (o.groupId) list = list.filter((c) => (c.groups || []).includes(o.groupId));
-    if (o.tagId) list = list.filter((c) => (c.tags || []).includes(o.tagId));
-    if (q) list = list.filter((c) => String(c.title || '').toLowerCase().includes(q) || String(c.url || '').toLowerCase().includes(q));
+
+    if (q || incGroups.length || excGroups.length || incTags.length || excTags.length || unassignedOnly || uncategorizedOnly || statusSet.size) {
+      list = list.filter((c) => {
+        const cGroups = c.groups || [];
+        const cTags = c.tags || [];
+
+        if (q) {
+          const title = String(c.title || '').toLowerCase();
+          const url = String(c.url || '').toLowerCase();
+          const handle = String(c.handle || '').toLowerCase();
+          if (!title.includes(q) && !url.includes(q) && !handle.includes(q)) return false;
+        }
+
+        if (unassignedOnly && cGroups.length > 0) return false;
+        if (uncategorizedOnly && (c.aiCategorized || cTags.length > 0)) return false;
+
+        if (incGroups.length) {
+          if (groupMode === 'all') {
+            for (let i = 0; i < incGroups.length; i++) if (!cGroups.includes(incGroups[i])) return false;
+          } else {
+            let hit = false;
+            for (let i = 0; i < incGroups.length; i++) if (cGroups.includes(incGroups[i])) { hit = true; break; }
+            if (!hit) return false;
+          }
+        }
+        if (excGroups.length) {
+          for (let i = 0; i < excGroups.length; i++) if (cGroups.includes(excGroups[i])) return false;
+        }
+
+        if (incTags.length) {
+          if (tagMode === 'all') {
+            for (let i = 0; i < incTags.length; i++) if (!cTags.includes(incTags[i])) return false;
+          } else {
+            let hit = false;
+            for (let i = 0; i < incTags.length; i++) if (cTags.includes(incTags[i])) { hit = true; break; }
+            if (!hit) return false;
+          }
+        }
+        if (excTags.length) {
+          for (let i = 0; i < excTags.length; i++) if (cTags.includes(excTags[i])) return false;
+        }
+
+        if (statusSet.size) {
+          if (!statusSet.has(getStatus(c).id)) return false;
+        }
+
+        return true;
+      });
+    }
+
     const byName = (a, b) => String(a.title || '').localeCompare(String(b.title || ''));
     if (o.sort === 'recent') {
       list.sort((a, b) => (b.lastFetched || 0) - (a.lastFetched || 0) || byName(a, b));
+    } else if (o.sort === 'activity') {
+      list.sort((a, b) => (b.lastPublishedAt || 0) - (a.lastPublishedAt || 0) || byName(a, b));
+    } else if (o.sort === 'status') {
+      const rank = { active: 0, quiet: 1, inactive: 2, unknown: 3 };
+      list.sort((a, b) => (rank[getStatus(a).id] - rank[getStatus(b).id]) || byName(a, b));
     } else {
       list.sort(byName);
     }
@@ -531,8 +668,8 @@
   }
 
   return {
-    STORAGE_KEY, DEFAULT_SETTINGS,
-    uid, normalizeData, emptyData,
+    STORAGE_KEY, DEFAULT_SETTINGS, DEFAULT_RADAR_CONFIG,
+    uid, normalizeData, emptyData, normalizeRadarConfig, resolveChannelStatus,
     createGroup, renameGroup, deleteGroup, getDescendantIds, moveGroup, reorderGroup,
     addChannelToGroup, removeChannelFromGroup, setChannelGroups, buildGroupTree,
     upsertChannel, removeChannel,

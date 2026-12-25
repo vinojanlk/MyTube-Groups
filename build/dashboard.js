@@ -37,6 +37,16 @@ const state = {
   query: '',
   filterGroup: '',
   filterTag: '',
+  filterGroups: new Set(),
+  excludeGroups: new Set(),
+  filterTags: new Set(),
+  excludeTags: new Set(),
+  groupMode: 'any',
+  tagMode: 'any',
+  unassignedOnly: false,
+  uncategorizedOnly: false,
+  filterStatuses: new Set(),
+  chipQuery: '',
   sort: 'name',
   pendingImport: null,
   syncAbort: null,
@@ -83,6 +93,8 @@ const els = {
   aiProgressText: $('aiProgressText'),
   aiPendingCount: $('aiPendingCount'),
   aiPreviewList: $('aiPreviewList'),
+  aiApplyGroups: $('aiApplyGroups'),
+  btnFilterUncategorized: $('btnFilterUncategorized'),
   btnApproveSelected: $('btnApproveSelected'),
   btnDismissAll: $('btnDismissAll'),
   aiCacheCount: $('aiCacheCount'),
@@ -110,6 +122,20 @@ const els = {
   filterTag: $('filterTag'),
   sortChannels: $('sortChannels'),
   btnClearFilters: $('btnClearFilters'),
+  channelCountBadge: $('channelCountBadge'),
+  savedFiltersSelect: $('savedFiltersSelect'),
+  btnSaveFilter: $('btnSaveFilter'),
+  btnDeleteSavedFilter: $('btnDeleteSavedFilter'),
+  btnToggleUnassigned: $('btnToggleUnassigned'),
+  btnToggleUncategorized: $('btnToggleUncategorized'),
+  filterGroupMode: $('filterGroupMode'),
+  filterTagMode: $('filterTagMode'),
+  radarStatusChips: $('radarStatusChips'),
+  smartChipSearch: $('smartChipSearch'),
+  smartChipPicker: $('smartChipPicker'),
+  activeFilterChips: $('activeFilterChips'),
+  btnRefreshRadar: $('btnRefreshRadar'),
+  btnConfigureRadar: $('btnConfigureRadar'),
   btnAddChannel: $('btnAddChannel'),
   btnSyncSubscriptions: $('btnSyncSubscriptions'),
   syncStatus: $('syncStatus'),
@@ -189,10 +215,23 @@ function avatarMarkup(channel, size) {
 }
 
 function currentList() {
+  const groupIds = [...state.filterGroups];
+  if (state.filterGroup && !groupIds.includes(state.filterGroup)) groupIds.push(state.filterGroup);
+  const tagIds = [...state.filterTags];
+  if (state.filterTag && !tagIds.includes(state.filterTag)) tagIds.push(state.filterTag);
+
   return Core.filterChannels(state.data.channels, {
     query: state.query,
-    groupId: state.filterGroup || null,
-    tagId: state.filterTag || null,
+    groupIds,
+    excludeGroupIds: [...state.excludeGroups],
+    groupMode: state.groupMode,
+    tagIds,
+    excludeTagIds: [...state.excludeTags],
+    tagMode: state.tagMode,
+    unassignedOnly: state.unassignedOnly,
+    uncategorizedOnly: state.uncategorizedOnly,
+    statusIds: [...state.filterStatuses],
+    radarConfig: state.data.settings && state.data.settings.radar,
     sort: state.sort
   });
 }
@@ -494,8 +533,15 @@ function chipForTag(tag) {
 function renderChannels() {
   const groups = state.data.groups;
   const tags = state.data.tags;
+  const radarCfg = Core.normalizeRadarConfig(state.data.settings && state.data.settings.radar);
   const totalChannels = Object.keys(state.data.channels).length;
   const list = currentList();
+
+  if (els.channelCountBadge) {
+    els.channelCountBadge.textContent = list.length === totalChannels
+      ? totalChannels + (totalChannels === 1 ? ' channel' : ' channels')
+      : list.length + ' of ' + totalChannels + ' channels';
+  }
 
   // Forget selections that are no longer visible.
   const visible = new Set(list.map((c) => c.id));
@@ -526,6 +572,7 @@ function renderChannels() {
     const tagChips = tagIds.map((id) => tags[id]).filter(Boolean).slice(0, 3).map(chipForTag).join('');
     const extraTags = tagIds.length - Math.min(3, tagIds.filter((id) => tags[id]).length);
     const watched = (channel.watched || []).length;
+    const radar = Core.resolveChannelStatus(channel, radarCfg);
 
     tr.innerHTML =
       '<td class="col-check"><input type="checkbox" data-check="' + esc(channel.id) + '"' +
@@ -540,8 +587,14 @@ function renderChannels() {
         (extraGroups > 0 ? '<span class="chip more">+' + extraGroups + '</span>' : '') + '</div></td>' +
       '<td><div class="chips">' + (tagChips || '<span class="chip-none">None</span>') +
         (extraTags > 0 ? '<span class="chip more">+' + extraTags + '</span>' : '') + '</div></td>' +
-      '<td class="col-status"><span class="status' + (watched ? ' watched' : '') + '"><span class="dot"></span>' +
-        (watched ? watched + ' watched' : 'Active') + '</span></td>' +
+      '<td class="col-status">' +
+        '<button type="button" class="radar-badge" data-act="set-radar" data-id="' + esc(channel.id) + '" title="Channel Radar status (click to override)">' +
+          '<span class="radar-dot" style="background:' + safeColor(radar.color) + '"></span>' +
+          '<span>' + esc(radar.icon + ' ' + radar.label) + '</span>' +
+          (radar.isOverride ? '<span class="radar-override">★</span>' : '') +
+        '</button>' +
+        (watched ? ' <span class="chip more">' + watched + 'w</span>' : '') +
+      '</td>' +
       '<td class="col-actions"><button type="button" class="icon-btn subtle" data-act="edit-channel" data-id="' + esc(channel.id) + '" title="Manage groups" aria-label="Manage groups for ' + esc(channel.title) + '">' +
         '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button></td>';
 
@@ -649,6 +702,111 @@ function renderFilterOptions() {
 
   fill(els.bulkGroupSelect, groupOptions, 'Choose group', true);
   fill(els.bulkTagSelect, tagOptions, 'Choose tag', true);
+
+  renderSmartFilters();
+}
+
+function renderSmartFilters() {
+  if (!state.data) return;
+  const radarCfg = Core.normalizeRadarConfig(state.data.settings && state.data.settings.radar);
+
+  if (els.btnToggleUnassigned) {
+    els.btnToggleUnassigned.setAttribute('aria-pressed', state.unassignedOnly ? 'true' : 'false');
+    els.btnToggleUnassigned.classList.toggle('active', state.unassignedOnly);
+  }
+  if (els.btnToggleUncategorized) {
+    els.btnToggleUncategorized.setAttribute('aria-pressed', state.uncategorizedOnly ? 'true' : 'false');
+    els.btnToggleUncategorized.classList.toggle('active', state.uncategorizedOnly);
+  }
+  if (els.filterGroupMode) els.filterGroupMode.value = state.groupMode;
+  if (els.filterTagMode) els.filterTagMode.value = state.tagMode;
+
+  if (els.radarStatusChips) {
+    els.radarStatusChips.textContent = '';
+    for (const id of ['active', 'quiet', 'inactive', 'unknown']) {
+      const st = radarCfg.statuses[id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip filter-chip' + (state.filterStatuses.has(id) ? ' active' : '');
+      btn.dataset.radarStatus = id;
+      btn.innerHTML = '<span class="dot" style="background:' + safeColor(st.color) + '"></span>' + esc(st.icon + ' ' + st.label);
+      els.radarStatusChips.appendChild(btn);
+    }
+  }
+
+  if (els.smartChipPicker) {
+    const q = state.chipQuery.trim().toLowerCase();
+    els.smartChipPicker.textContent = '';
+    const frag = document.createDocumentFragment();
+
+    for (const g of Object.values(state.data.groups).sort(sortByName)) {
+      if (q && !g.name.toLowerCase().includes(q)) continue;
+      const inc = state.filterGroups.has(g.id);
+      const exc = state.excludeGroups.has(g.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip filter-chip' + (inc ? ' active' : '') + (exc ? ' excluded' : '');
+      btn.dataset.chipKind = 'group';
+      btn.dataset.chipId = g.id;
+      btn.innerHTML = '📁 ' + esc(g.name) + '<span class="chip-not" data-chip-not="group:' + esc(g.id) + '" title="Exclude (NOT)">×</span>';
+      frag.appendChild(btn);
+    }
+
+    for (const t of Object.values(state.data.tags).sort(sortByName)) {
+      if (q && !t.name.toLowerCase().includes(q)) continue;
+      const inc = state.filterTags.has(t.id);
+      const exc = state.excludeTags.has(t.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip filter-chip' + (inc ? ' active' : '') + (exc ? ' excluded' : '');
+      btn.dataset.chipKind = 'tag';
+      btn.dataset.chipId = t.id;
+      btn.innerHTML = '<span class="dot" style="background:' + safeColor(t.color) + '"></span>' + esc(t.name) +
+        '<span class="chip-not" data-chip-not="tag:' + esc(t.id) + '" title="Exclude (NOT)">×</span>';
+      frag.appendChild(btn);
+    }
+    els.smartChipPicker.appendChild(frag);
+  }
+
+  if (els.activeFilterChips) {
+    els.activeFilterChips.textContent = '';
+    const active = [];
+    for (const id of state.filterGroups) if (state.data.groups[id]) active.push({ kind: 'group', mode: 'in', id, label: 'Group: ' + state.data.groups[id].name });
+    for (const id of state.excludeGroups) if (state.data.groups[id]) active.push({ kind: 'group', mode: 'not', id, label: 'NOT Group: ' + state.data.groups[id].name });
+    for (const id of state.filterTags) if (state.data.tags[id]) active.push({ kind: 'tag', mode: 'in', id, label: 'Tag: ' + state.data.tags[id].name });
+    for (const id of state.excludeTags) if (state.data.tags[id]) active.push({ kind: 'tag', mode: 'not', id, label: 'NOT Tag: ' + state.data.tags[id].name });
+    for (const id of state.filterStatuses) active.push({ kind: 'status', mode: 'in', id, label: 'Status: ' + radarCfg.statuses[id].label });
+    if (state.unassignedOnly) active.push({ kind: 'flag', mode: 'in', id: 'unassigned', label: 'Unassigned only' });
+    if (state.uncategorizedOnly) active.push({ kind: 'flag', mode: 'in', id: 'uncategorized', label: 'Uncategorized only' });
+
+    els.activeFilterChips.hidden = active.length === 0;
+    for (const item of active) {
+      const span = document.createElement('button');
+      span.type = 'button';
+      span.className = 'chip filter-chip ' + (item.mode === 'not' ? 'excluded' : 'active');
+      span.dataset.removeActive = item.kind + ':' + item.mode + ':' + item.id;
+      span.textContent = item.label + ' ×';
+      els.activeFilterChips.appendChild(span);
+    }
+  }
+
+  if (els.savedFiltersSelect) {
+    const saved = Array.isArray(state.data.settings && state.data.settings.savedFilters) ? state.data.settings.savedFilters : [];
+    const prev = els.savedFiltersSelect.value;
+    els.savedFiltersSelect.textContent = '';
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = saved.length ? 'Choose saved filter' : 'No saved filters';
+    els.savedFiltersSelect.appendChild(def);
+    for (const sf of saved) {
+      const o = document.createElement('option');
+      o.value = sf.id;
+      o.textContent = sf.name;
+      els.savedFiltersSelect.appendChild(o);
+    }
+    if (prev && saved.some((s) => s.id === prev)) els.savedFiltersSelect.value = prev;
+    if (els.btnDeleteSavedFilter) els.btnDeleteSavedFilter.hidden = !els.savedFiltersSelect.value;
+  }
 }
 
 /* ----------------------------------------------------------------- view */
@@ -1402,7 +1560,10 @@ async function renderAI() {
   const container = els.aiPreviewList;
   if (!container) return;
   container.textContent = '';
-  if (els.aiPendingCount) els.aiPendingCount.textContent = String(state.aiSuggestions.length);
+  if (els.aiPendingCount) {
+    const uncatCount = state.data ? Object.values(state.data.channels).filter((c) => !c.aiCategorized && !(c.tags || []).length).length : 0;
+    els.aiPendingCount.textContent = String(state.aiSuggestions.length || uncatCount);
+  }
   if (els.aiApproveActions) els.aiApproveActions.hidden = state.aiSuggestions.length === 0;
 
   for (const s of state.aiSuggestions) {
@@ -1499,7 +1660,8 @@ async function applyAIApprovals() {
   const suggestions = state.aiSuggestions;
   const applied = await mutate((d) => applyApprovedSuggestions(d, suggestions, ids, {
     lang: state.aiSettings.lang,
-    instructions: state.aiSettings.instructions
+    instructions: state.aiSettings.instructions,
+    applyGroups: Boolean(els.aiApplyGroups && els.aiApplyGroups.checked)
   }));
   state.aiSuggestions = state.aiSuggestions.filter((s) => !ids.includes(s.channelId));
   await reload();
@@ -1685,15 +1847,276 @@ function wireEvents() {
   els.btnClearFilters.addEventListener('click', () => {
     state.filterGroup = '';
     state.filterTag = '';
+    state.filterGroups.clear();
+    state.excludeGroups.clear();
+    state.filterTags.clear();
+    state.excludeTags.clear();
+    state.filterStatuses.clear();
+    state.groupMode = 'any';
+    state.tagMode = 'any';
+    state.unassignedOnly = false;
+    state.uncategorizedOnly = false;
+    state.chipQuery = '';
     state.sort = 'name';
     state.query = '';
     els.search.value = '';
     els.filterGroup.value = '';
     els.filterTag.value = '';
     els.sortChannels.value = 'name';
+    if (els.smartChipSearch) els.smartChipSearch.value = '';
+    if (els.savedFiltersSelect) els.savedFiltersSelect.value = '';
+    if (els.btnDeleteSavedFilter) els.btnDeleteSavedFilter.hidden = true;
     renderTree();
+    renderSmartFilters();
     renderChannels();
   });
+
+  if (els.btnToggleUnassigned) {
+    els.btnToggleUnassigned.addEventListener('click', () => {
+      state.unassignedOnly = !state.unassignedOnly;
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
+  if (els.btnToggleUncategorized) {
+    els.btnToggleUncategorized.addEventListener('click', () => {
+      state.uncategorizedOnly = !state.uncategorizedOnly;
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
+  if (els.filterGroupMode) {
+    els.filterGroupMode.addEventListener('change', () => {
+      state.groupMode = els.filterGroupMode.value === 'all' ? 'all' : 'any';
+      renderChannels();
+    });
+  }
+  if (els.filterTagMode) {
+    els.filterTagMode.addEventListener('change', () => {
+      state.tagMode = els.filterTagMode.value === 'all' ? 'all' : 'any';
+      renderChannels();
+    });
+  }
+  if (els.smartChipSearch) {
+    els.smartChipSearch.addEventListener('input', () => {
+      state.chipQuery = els.smartChipSearch.value;
+      renderSmartFilters();
+    });
+  }
+  if (els.radarStatusChips) {
+    els.radarStatusChips.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-radar-status]');
+      if (!btn) return;
+      const id = btn.dataset.radarStatus;
+      if (state.filterStatuses.has(id)) state.filterStatuses.delete(id);
+      else state.filterStatuses.add(id);
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
+  if (els.smartChipPicker) {
+    els.smartChipPicker.addEventListener('click', (event) => {
+      const notBtn = event.target.closest('[data-chip-not]');
+      if (notBtn) {
+        event.stopPropagation();
+        const [kind, id] = notBtn.dataset.chipNot.split(':');
+        const incSet = kind === 'group' ? state.filterGroups : state.filterTags;
+        const excSet = kind === 'group' ? state.excludeGroups : state.excludeTags;
+        incSet.delete(id);
+        if (excSet.has(id)) excSet.delete(id); else excSet.add(id);
+        renderSmartFilters();
+        renderChannels();
+        return;
+      }
+      const chip = event.target.closest('[data-chip-id]');
+      if (!chip) return;
+      const kind = chip.dataset.chipKind;
+      const id = chip.dataset.chipId;
+      const incSet = kind === 'group' ? state.filterGroups : state.filterTags;
+      const excSet = kind === 'group' ? state.excludeGroups : state.excludeTags;
+      if (event.shiftKey) {
+        incSet.delete(id);
+        if (excSet.has(id)) excSet.delete(id); else excSet.add(id);
+      } else {
+        excSet.delete(id);
+        if (incSet.has(id)) incSet.delete(id); else incSet.add(id);
+      }
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
+  if (els.activeFilterChips) {
+    els.activeFilterChips.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-remove-active]');
+      if (!btn) return;
+      const [kind, mode, id] = btn.dataset.removeActive.split(':');
+      if (kind === 'group') (mode === 'not' ? state.excludeGroups : state.filterGroups).delete(id);
+      else if (kind === 'tag') (mode === 'not' ? state.excludeTags : state.filterTags).delete(id);
+      else if (kind === 'status') state.filterStatuses.delete(id);
+      else if (kind === 'flag' && id === 'unassigned') state.unassignedOnly = false;
+      else if (kind === 'flag' && id === 'uncategorized') state.uncategorizedOnly = false;
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
+  if (els.btnSaveFilter) {
+    els.btnSaveFilter.addEventListener('click', async () => {
+      const res = await openDialog({
+        title: 'Save smart filter',
+        fields: [{ name: 'name', label: 'Filter name', required: true, placeholder: 'e.g. Active AI Channels' }],
+        confirmLabel: 'Save'
+      });
+      if (!res) return;
+      const entry = {
+        id: Core.uid('sf'),
+        name: res.name.trim(),
+        filter: {
+          groupIds: [...state.filterGroups],
+          excludeGroupIds: [...state.excludeGroups],
+          tagIds: [...state.filterTags],
+          excludeTagIds: [...state.excludeTags],
+          groupMode: state.groupMode,
+          tagMode: state.tagMode,
+          unassignedOnly: state.unassignedOnly,
+          uncategorizedOnly: state.uncategorizedOnly,
+          statusIds: [...state.filterStatuses],
+          sort: state.sort
+        }
+      };
+      const existing = Array.isArray(state.data.settings && state.data.settings.savedFilters) ? state.data.settings.savedFilters : [];
+      await updateSettings({ savedFilters: [...existing, entry] });
+      await reload();
+      if (els.savedFiltersSelect) els.savedFiltersSelect.value = entry.id;
+      if (els.btnDeleteSavedFilter) els.btnDeleteSavedFilter.hidden = false;
+      toast('Smart filter saved');
+    });
+  }
+  if (els.savedFiltersSelect) {
+    els.savedFiltersSelect.addEventListener('change', () => {
+      const id = els.savedFiltersSelect.value;
+      if (els.btnDeleteSavedFilter) els.btnDeleteSavedFilter.hidden = !id;
+      const saved = Array.isArray(state.data.settings && state.data.settings.savedFilters) ? state.data.settings.savedFilters : [];
+      const found = saved.find((s) => s.id === id);
+      if (!found || !found.filter) return;
+      const f = found.filter;
+      state.filterGroups = new Set(f.groupIds || []);
+      state.excludeGroups = new Set(f.excludeGroupIds || []);
+      state.filterTags = new Set(f.tagIds || []);
+      state.excludeTags = new Set(f.excludeTagIds || []);
+      state.groupMode = f.groupMode === 'all' ? 'all' : 'any';
+      state.tagMode = f.tagMode === 'all' ? 'all' : 'any';
+      state.unassignedOnly = Boolean(f.unassignedOnly);
+      state.uncategorizedOnly = Boolean(f.uncategorizedOnly);
+      state.filterStatuses = new Set(f.statusIds || []);
+      state.sort = f.sort || 'name';
+      els.sortChannels.value = state.sort;
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
+  if (els.btnDeleteSavedFilter) {
+    els.btnDeleteSavedFilter.addEventListener('click', async () => {
+      const id = els.savedFiltersSelect && els.savedFiltersSelect.value;
+      if (!id) return;
+      const existing = Array.isArray(state.data.settings && state.data.settings.savedFilters) ? state.data.settings.savedFilters : [];
+      await updateSettings({ savedFilters: existing.filter((s) => s.id !== id) });
+      if (els.savedFiltersSelect) els.savedFiltersSelect.value = '';
+      els.btnDeleteSavedFilter.hidden = true;
+      await reload();
+      toast('Saved filter deleted');
+    });
+  }
+  if (els.btnConfigureRadar) {
+    els.btnConfigureRadar.addEventListener('click', async () => {
+      const cfg = Core.normalizeRadarConfig(state.data.settings && state.data.settings.radar);
+      const res = await openDialog({
+        title: 'Configure Channel Radar',
+        description: 'Customize activity thresholds (days since last upload) and status labels/colors. Channels without verified activity remain Unknown.',
+        wide: true,
+        fields: [
+          { name: 'activeDays', label: 'Active threshold (days)', value: String(cfg.activeDays), required: true },
+          { name: 'quietDays', label: 'Quiet threshold (days)', value: String(cfg.quietDays), required: true },
+          { name: 'activeLabel', label: 'Active label', value: cfg.statuses.active.label, required: true },
+          { name: 'activeColor', label: 'Active color', type: 'color', value: cfg.statuses.active.color },
+          { name: 'quietLabel', label: 'Quiet label', value: cfg.statuses.quiet.label, required: true },
+          { name: 'quietColor', label: 'Quiet color', type: 'color', value: cfg.statuses.quiet.color },
+          { name: 'inactiveLabel', label: 'Inactive label', value: cfg.statuses.inactive.label, required: true },
+          { name: 'inactiveColor', label: 'Inactive color', type: 'color', value: cfg.statuses.inactive.color },
+          { name: 'unknownLabel', label: 'Unknown label', value: cfg.statuses.unknown.label, required: true },
+          { name: 'unknownColor', label: 'Unknown color', type: 'color', value: cfg.statuses.unknown.color }
+        ],
+        confirmLabel: 'Save',
+        collect(values) {
+          const a = Number(values.activeDays);
+          const q = Number(values.quietDays);
+          if (!Number.isFinite(a) || a < 1) return 'Active threshold must be >= 1 day';
+          if (!Number.isFinite(q) || q <= a) return 'Quiet threshold must be greater than Active threshold';
+          return null;
+        }
+      });
+      if (!res) return;
+      const next = Core.normalizeRadarConfig({
+        activeDays: Number(res.activeDays),
+        quietDays: Number(res.quietDays),
+        statuses: {
+          active: { label: res.activeLabel.trim(), color: res.activeColor },
+          quiet: { label: res.quietLabel.trim(), color: res.quietColor },
+          inactive: { label: res.inactiveLabel.trim(), color: res.inactiveColor },
+          unknown: { label: res.unknownLabel.trim(), color: res.unknownColor }
+        }
+      });
+      await updateSettings({ radar: next });
+      await reload();
+      toast('Channel Radar updated');
+    });
+  }
+  if (els.btnRefreshRadar) {
+    els.btnRefreshRadar.addEventListener('click', async () => {
+      const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+      const now = Date.now();
+      const candidates = Object.values(state.data.channels).filter((c) =>
+        /^UC[\w-]+$/.test(c.id) && (!c.lastFetched || (now - c.lastFetched) > CACHE_TTL_MS || !c.lastPublishedAt)
+      );
+      if (!candidates.length) {
+        toast('Channel Radar cache is up to date');
+        return;
+      }
+      els.btnRefreshRadar.disabled = true;
+      let updated = 0;
+      for (const ch of candidates.slice(0, 50)) {
+        try {
+          const res = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(ch.id));
+          if (!res.ok) continue;
+          const xml = await res.text();
+          const m = xml.match(/<entry>[\s\S]*?<(?:published|updated)>([^<]+)<\/(?:published|updated)>/i);
+          const ts = m ? Date.parse(m[1]) : NaN;
+          if (Number.isFinite(ts)) {
+            await mutate((d) => {
+              if (d.channels[ch.id]) {
+                d.channels[ch.id].lastPublishedAt = ts;
+                d.channels[ch.id].lastFetched = Date.now();
+              }
+              return true;
+            });
+            updated++;
+          }
+        } catch (e) {
+          // Leave Unknown if unavailable; never fabricate activity data.
+        }
+      }
+      els.btnRefreshRadar.disabled = false;
+      await reload();
+      toast('Channel Radar refreshed (' + updated + ' updated)');
+    });
+  }
+  if (els.btnFilterUncategorized) {
+    els.btnFilterUncategorized.addEventListener('click', () => {
+      state.uncategorizedOnly = true;
+      setView('channels');
+      renderSmartFilters();
+      renderChannels();
+    });
+  }
 
   els.btnAddChannel.addEventListener('click', addChannelFlow);
   els.btnSyncSubscriptions.addEventListener('click', syncSubscriptionsFlow);
@@ -1723,7 +2146,38 @@ function wireEvents() {
     renderChannels();
   });
 
-  els.channelsBody.addEventListener('click', (event) => {
+  els.channelsBody.addEventListener('click', async (event) => {
+    const radarBtn = event.target.closest('[data-act="set-radar"]');
+    if (radarBtn) {
+      const ch = state.data.channels[radarBtn.dataset.id];
+      if (!ch) return;
+      const cfg = Core.normalizeRadarConfig(state.data.settings && state.data.settings.radar);
+      const res = await openDialog({
+        title: 'Channel Radar override for ' + ch.title,
+        fields: [{
+          name: 'statusOverride',
+          label: 'Status',
+          type: 'select',
+          value: ch.statusOverride || '',
+          options: [
+            { value: '', label: 'Auto (from verified activity)' },
+            { value: 'active', label: cfg.statuses.active.icon + ' ' + cfg.statuses.active.label },
+            { value: 'quiet', label: cfg.statuses.quiet.icon + ' ' + cfg.statuses.quiet.label },
+            { value: 'inactive', label: cfg.statuses.inactive.icon + ' ' + cfg.statuses.inactive.label },
+            { value: 'unknown', label: cfg.statuses.unknown.icon + ' ' + cfg.statuses.unknown.label }
+          ]
+        }],
+        confirmLabel: 'Save'
+      });
+      if (!res) return;
+      await mutate((d) => {
+        if (d.channels[ch.id]) d.channels[ch.id].statusOverride = res.statusOverride || '';
+        return true;
+      });
+      await reload();
+      toast('Channel status updated');
+      return;
+    }
     const action = event.target.closest('[data-act="edit-channel"]');
     if (action) manageChannelFlow(action.dataset.id);
   });

@@ -73,6 +73,13 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - `META-INF/*`, `mozilla-recommendation.json` — signing artifacts; never ship.
 - Decision: excluded from release ZIPs; keep until clean rebuild fully lands.
 
+## Phase D — Smart Filters & Channel Radar (COMPLETE)
+- [DONE] Unlimited simultaneous tag & group selection with ANY (OR), ALL (AND), and NOT exclusion (`build/core.js` `filterChannels`).
+- [DONE] Searchable filter chips, unassigned/uncategorized toggles, saved smart filters (`settings.savedFilters`), clear all, and real-time channel counts (`dashboard.html`, `build/dashboard.js`).
+- [DONE] Channel Radar statuses (`🟢 Active`, `🟡 Quiet`, `🔴 Inactive`, `⚪ Unknown`) with customizable thresholds, labels, colors, per-channel overrides, status filtering/sorting, and cached RSS refresh (`resolveChannelStatus`).
+- [DONE] AI integration connecting Gemini categories, smart tags, and optional suggested groups to Smart Filters while preserving manual assignments.
+- [DONE] Dedicated tests in `tests/smart-filters-radar.test.mjs` including 1,200-channel filtering benchmark.
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).

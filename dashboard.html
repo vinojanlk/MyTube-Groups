@@ -148,6 +148,12 @@
                 <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 2L1 21h22L12 2zm0 9l-3-3-3 3h6v4h-4v-4z"/></svg>
                 Open Subscriptions Page
               </button>
+              <button class="btn ghost" id="btnRefreshRadar" type="button" title="Refresh Channel Radar activity via authorized RSS feeds">
+                Refresh Radar
+              </button>
+              <button class="btn ghost" id="btnConfigureRadar" type="button" title="Customize Channel Radar statuses and thresholds">
+                Configure Radar
+              </button>
               <div class="sync-options">
                 <label class="field">
                   <span>Sync mode</span>
@@ -179,9 +185,50 @@
               <select id="sortChannels">
                 <option value="name">Name A-Z</option>
                 <option value="recent">Recently updated</option>
+                <option value="activity">Recent activity</option>
+                <option value="status">Radar status</option>
               </select>
             </label>
-            <button class="btn ghost" id="btnClearFilters" type="button">Clear</button>
+            <label class="field">
+              <span>Saved filters</span>
+              <select id="savedFiltersSelect" aria-label="Saved smart filters">
+                <option value="">Choose saved filter</option>
+              </select>
+            </label>
+            <button class="btn ghost small" id="btnSaveFilter" type="button">Save filter</button>
+            <button class="btn ghost small" id="btnDeleteSavedFilter" type="button" hidden>Delete saved</button>
+            <button class="btn ghost" id="btnClearFilters" type="button">Clear all</button>
+            <span class="filter-count-badge" id="channelCountBadge">0 channels</span>
+          </div>
+
+          <div class="smart-filters panel" id="smartFilterBar">
+            <div class="smart-filters-row">
+              <div class="smart-toggle-group">
+                <button class="chip filter-chip" id="btnToggleUnassigned" type="button" aria-pressed="false">Unassigned</button>
+                <button class="chip filter-chip" id="btnToggleUncategorized" type="button" aria-pressed="false">Uncategorized</button>
+              </div>
+              <label class="field-inline">
+                <span>Groups match</span>
+                <select id="filterGroupMode" aria-label="Group match mode">
+                  <option value="any">ANY (OR)</option>
+                  <option value="all">ALL (AND)</option>
+                </select>
+              </label>
+              <label class="field-inline">
+                <span>Tags match</span>
+                <select id="filterTagMode" aria-label="Tag match mode">
+                  <option value="any">ANY (OR)</option>
+                  <option value="all">ALL (AND)</option>
+                </select>
+              </label>
+              <div class="radar-chips" id="radarStatusChips" aria-label="Filter by Channel Radar status"></div>
+            </div>
+            <div class="smart-filters-row">
+              <input type="text" id="smartChipSearch" class="chip-search" placeholder="Search groups &amp; tags to include or exclude (NOT)…" aria-label="Search filter chips">
+              <span class="smart-hint">Click to include · Shift+click or × to exclude (NOT)</span>
+            </div>
+            <div class="chip-picker" id="smartChipPicker"></div>
+            <div class="active-chips" id="activeFilterChips" hidden></div>
           </div>
 
           <div class="bulkbar" id="bulkBar" hidden>
@@ -384,12 +431,18 @@
           <section class="panel card">
             <h2>Classification Preview</h2>
             <p class="card-body">Review AI suggestions before applying. Select which channels to approve.</p>
-            <div class="field">
-              <span>Uncategorized / changed channels</span>
-              <span id="aiPendingCount" class="badge">0</span>
+            <div class="field-row">
+              <div class="field">
+                <span>Uncategorized / changed channels</span>
+                <span id="aiPendingCount" class="badge">0</span>
+              </div>
+              <button class="btn ghost small" id="btnFilterUncategorized" type="button">View uncategorized in Channels</button>
             </div>
             <div id="aiPreviewList" class="preview-list"></div>
             <div class="ai-actions" id="aiApproveActions" hidden>
+              <label class="checkbox">
+                <input type="checkbox" id="aiApplyGroups"> Also create and assign AI-suggested groups (preserves manual groups)
+              </label>
               <button class="btn primary" id="btnApproveSelected" type="button">Apply Selected</button>
               <button class="btn ghost" id="btnDismissAll" type="button">Dismiss All</button>
             </div>

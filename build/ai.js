@@ -279,22 +279,47 @@ function applyApprovedSuggestions(data, suggestions, approvedIds, opts) {
   const idSet = new Set(approvedIds || []);
   let applied = 0;
 
+  const ensureTag = (ch, name, color) => {
+    const clean = String(name || '').trim();
+    if (!clean) return;
+    let tag = Object.values(data.tags).find((t) => t.name === clean);
+    if (!tag) {
+      const safeCol = /^#[0-9a-f]{3,8}$/i.test(String(color || '')) ? color : '#845EC2';
+      tag = { id: Core.uid('tag'), name: clean, color: safeCol, channelIds: [] };
+      data.tags[tag.id] = tag;
+    }
+    if (!ch.tags.includes(tag.id)) ch.tags.push(tag.id);
+    if (!tag.channelIds.includes(ch.id)) tag.channelIds.push(ch.id);
+  };
+
   for (const id of idSet) {
     const ch = data.channels[id];
     if (!ch) continue;
     const suggestion = (suggestions || []).find((s) => s.channelId === id);
     if (!suggestion) continue;
 
-    // Preserve all existing manual groups and tags; only add approved AI tags.
+    // Preserve all existing manual groups and tags; only add approved AI tags/groups.
     if (!Array.isArray(ch.groups)) ch.groups = [];
     if (!Array.isArray(ch.tags)) ch.tags = [];
 
     for (const cat of suggestion.categories || []) {
-      let tag = Object.values(data.tags).find((t) => t.name === cat);
-      if (!tag) tag = { id: Core.uid('tag'), name: cat, color: '#845EC2', channelIds: [] };
-      if (!data.tags[tag.id]) data.tags[tag.id] = tag;
-      if (!ch.tags.includes(tag.id)) ch.tags.push(tag.id);
-      if (!tag.channelIds.includes(ch.id)) tag.channelIds.push(ch.id);
+      ensureTag(ch, cat, '#845EC2');
+    }
+    for (const st of suggestion.tags || []) {
+      if (typeof st === 'string') ensureTag(ch, st, '#00D2FC');
+      else if (st && st.name) ensureTag(ch, st.name, st.color || '#00D2FC');
+    }
+    if (o.applyGroups) {
+      for (const gName of suggestion.groups || []) {
+        const cleanGroup = String(gName || '').trim();
+        if (!cleanGroup) continue;
+        let grp = Object.values(data.groups).find((g) => g.name.toLowerCase() === cleanGroup.toLowerCase());
+        if (!grp) {
+          const gid = Core.createGroup(data, cleanGroup, null);
+          grp = data.groups[gid];
+        }
+        if (grp) Core.addChannelToGroup(data, ch.id, grp.id);
+      }
     }
     ch.aiCategorized = true;
     ch.aiCacheKey = suggestion.cacheKey || cacheKeyForChannel(ch, o.lang, o.instructions);

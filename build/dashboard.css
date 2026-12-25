@@ -638,3 +638,82 @@ dialog.modal.wide { width: min(560px, calc(100vw - 32px)); }
 .ai-card input[type="checkbox"] { margin-top: 2px; flex: 0 0 auto; }
 
 .sync-status { font-size: 12px; }
+
+/* ---------- Smart Filters & Channel Radar ---------- */
+.filter-count-badge {
+  margin-left: auto;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--accent-2);
+  border: 1px solid var(--border-strong);
+}
+
+.smart-filters {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 14px;
+}
+.smart-filters-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.smart-toggle-group, .radar-chips {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.field-inline {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--text-mute); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.field-inline select { padding: 4px 8px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+
+.chip-search {
+  flex: 1 1 240px; min-width: 180px;
+  font-size: 12px; padding: 6px 10px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+}
+.smart-hint { font-size: 11px; color: var(--text-mute); }
+
+.chip-picker {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  max-height: 92px; overflow-y: auto;
+  padding-top: 2px;
+}
+.filter-chip {
+  cursor: pointer; user-select: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2); color: var(--text-dim);
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.filter-chip:hover { border-color: var(--accent); color: var(--text); }
+.filter-chip.active, .filter-chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.filter-chip.excluded {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+  text-decoration: line-through;
+}
+.filter-chip .chip-not {
+  margin-left: 4px; opacity: 0.65; font-weight: 700; padding: 0 2px;
+}
+.filter-chip .chip-not:hover { opacity: 1; color: var(--danger); }
+
+.active-chips {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding-top: 6px; border-top: 1px solid var(--border);
+}
+.active-chips[hidden] { display: none; }
+
+.radar-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 500;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+.radar-badge:hover { border-color: var(--accent-2); }
+.radar-badge .radar-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+.radar-override { font-size: 10px; opacity: 0.7; }
