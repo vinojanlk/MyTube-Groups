@@ -23,6 +23,7 @@
 - **Icon Studio** — Customize group icons with a searchable offline bundled SVG library (categories, pagination, caching), emoji picker, optional on-demand Iconify online search, local PNG/JPEG/WebP image upload with client-side resizing/compression, custom colors, favorites, recents, hide-icon toggle, and live preview. Icons render consistently across the YouTube sidebar, nested groups, Groups manager, and native workspace, and persist in JSON backups.
 - **Channel Radar** — Configurable activity statuses (`🟢 Active`, `🟡 Quiet`, `🔴 Inactive`, `⚪ Unknown`) with customizable thresholds, labels, colors, per-channel overrides, status filtering/sorting, and cached RSS refresh (never fabricates activity; unverified channels remain Unknown).
 - **AI Intelligence Center (optional)** — Bring-your-own Gemini API key for AI-powered channel categorization, smart tags, and nested group suggestions. Local rule-based fallback included. Your key never leaves your browser.
+- **Nexus Feed & Smart Sort** — Group-specific video feeds inside YouTube: click a sidebar group to open its dedicated feed showing latest videos from member channels (including nested subgroups), deduplicated, with grid/list views, adjustable density, smart sorting (newest/oldest/title/channel), search, refresh, and cached progressive loading. Sorting coverage is clearly indicated for metadata not available from RSS (duration, view count).
 
 ---
 
@@ -116,7 +117,7 @@ MyTube-Groups/
 │   └── content.css        # Content styles
 ├── dashboard.html         # Dashboard HTML
 ├── manifest.json          # Extension manifest (MV3)
-├── tests/                 # Regression test suite (136 tests)
+├── tests/                 # Regression test suite (136 + Nexus Feed tests)
 ├── scripts/               # Build/pack scripts
 │   └── pack.py            # Builds Chrome + Firefox ZIPs
 ├── README.md              # This file

@@ -27,10 +27,12 @@
         "build/icons.js",
         "build/discovery.js",
         "build/content.js",
-        "build/workspace.js"
+        "build/workspace.js",
+        "build/feed.js"
       ],
       "css": [
-        "build/content.css"
+        "build/content.css",
+        "build/feed.css"
       ],
       "run_at": "document_start"
     }
@@ -39,6 +41,7 @@
     {
       "resources": [
         "build/content.css",
+        "build/feed.css",
         "icons/*"
       ],
       "matches": [

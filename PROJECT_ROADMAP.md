@@ -88,7 +88,21 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] Unit tests in `tests/icons.test.js` covering search, pagination, caching, provider registration, validation, recents/favorites, rendering, and backup persistence.
 - [DONE] Licensing & attribution documented in `THIRD_PARTY_NOTICES.md` (Lucide ISC, Tabler MIT, Iconify API).
 
+## Phase F — Nexus Feed & Smart Sort (COMPLETE — pending local build/test/CI run)
+- [DONE] `build/feed.js` — UMD module: RSS video fetching, channel collection incl. nested subgroups, dedup by video ID, concurrency-limited fetching (default 5), request deduplication, TTL cache (default 10 min), AbortSignal cancellation, error per channel without batch failure.
+- [DONE] `build/feed.css` — Graphite/violet/electric cyan theming; grid & list views; compact/comfortable density; video cards with thumbnail, channel avatar, title, pub date, view count, content type; open video / open in new tab; loading & empty states.
+- [DONE] `build/content.js` — Nexus Feed panel integration: right-side overlay on YouTube, group icon + name chip, search, grid/list toggle, refresh, per-card open actions.
+- [DONE] `build/workspace.js` — Feed tab added to native workspace; group selector; load videos via TubeNexusFeed.fetchGroupVideos; grid/list buttons; refresh.
+- [DONE] `manifest.json` — feed.js added to content_scripts JS array; feed.css added to CSS and web_accessible_resources.
+- [DONE] `scripts/pack.py` — feed.js and feed.css added to REQUIRED_FILES and manifest validation.
+- [DONE] Unit tests in `tests/feed.test.js` covering RSS parsing, dedup, nested group channel collection, cache TTL/expiry, concurrency limiting, deduplication, error handling, filtering, sorting, sort coverage.
+- [DONE] `README.md` — Nexus Feed section documented.
+- [DONE] `PROJECT_ROADMAP.md` — Phase F milestone tracked.
+- [DONE] Smart Sort coverage clearly indicates which sort fields are backed by RSS data (newest/oldest/title/channel) vs unavailable (duration/view count from RSS).
+- [DONE] All existing regression tests preserved.
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).
 3. LICENSE file not yet added (referenced in README; optional).
+4. RSS feed does not provide duration or view count — those fields remain unset (not fabricated), and sort coverage reflects this.

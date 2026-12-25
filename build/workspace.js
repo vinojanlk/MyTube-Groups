@@ -42,7 +42,8 @@
     trash: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4"/></svg>',
     warning: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 29v-2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
     sync: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 3v21"/><path d="M12 21a9 9 0 0 0 9-9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M21 21v-5h-5"/></svg>',
-    cancel: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="17.07" y2="17.07"/></svg>'
+    cancel: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="17.07" y2="17.07"/></svg>',
+    play: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
   };
 
   // --- stylesheet injected once ---
@@ -237,7 +238,8 @@
         { id: 'channels', label: 'Channels', icon: ICON.channels },
         { id: 'tags', label: 'Tags', icon: ICON.tags },
         { id: 'backup', label: 'Backup', icon: ICON.backup },
-        { id: 'settings', label: 'Settings', icon: ICON.settings }
+        { id: 'settings', label: 'Settings', icon: ICON.settings },
+        { id: 'feed', label: 'Feed', icon: ICON.play }
       ];
       for (const def of tabDefs) {
         const btn = h('button', { class: 'mtg-tab' + (def.id === this.state.view ? ' active' : ''), 'data-tab': def.id, type: 'button', 'aria-label': def.label }, [
@@ -276,6 +278,7 @@
       else if (v === 'tags') this.renderTags(panel);
       else if (v === 'backup') this.renderBackup(panel);
       else if (v === 'settings') this.renderSettings(panel);
+      else if (v === 'feed') this.renderFeed(panel);
     }
 
     switchView(id) {
@@ -566,6 +569,151 @@
       });
       row.appendChild(btn);
       panel.appendChild(row);
+    }
+
+    // ---- render feed ----
+    async renderFeed(panel) {
+      panel.textContent = '';
+      const data = this.state.data || { groups: {}, channels: {}, tags: {} };
+
+      const Feed = globalThis.TubeNexusFeed;
+      if (!Feed) {
+        panel.appendChild(h('h2', { text: 'Nexus Feed' }));
+        panel.appendChild(h('div', { class: 'mtg-empty', text: 'Feed module not loaded. Please reload the extension.' }));
+        return;
+      }
+
+      panel.appendChild(h('h2', { text: 'Nexus Feed' }));
+
+      // Group selector
+      const groups = Object.values(data.groups || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      const selWrap = h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:14px;' });
+      const label = h('span', { text: 'Group:', style: 'font-size:12px;color:#606060;white-space:nowrap;' });
+      html[dark] && label;
+      const select = h('select', { class: 'mtg-dialog-input', style: 'width:220px;' });
+      const defaultOpt = h('option', { value: '', text: 'Select a group…' });
+      select.appendChild(defaultOpt);
+      for (const g of groups) {
+        select.appendChild(h('option', { value: g.id, text: g.name }));
+      }
+      selWrap.appendChild(label); selWrap.appendChild(select);
+      panel.appendChild(selWrap);
+
+      const feedBody = h('div', { id: 'mtg-workspace-feed-body', style: 'width:100%;min-height:400px;' });
+      panel.appendChild(feedBody);
+
+      const toolbar = h('div', { class: 'mtg-toolbar', style: 'margin-top:14px;flex-wrap:wrap;' });
+      const gridBtn = h('button', { class: 'mtg-btn primary', text: 'Grid View', type: 'button' });
+      const listBtn = h('button', { class: 'mtg-btn', text: 'List View', type: 'button' });
+      const refreshBtn = h('button', { class: 'mtg-btn', html: ICON.sync + '<span>Refresh</span>', type: 'button' });
+      toolbar.appendChild(gridBtn); toolbar.appendChild(listBtn); toolbar.appendChild(refreshBtn);
+      panel.appendChild(toolbar);
+
+      let abortCtrl = null;
+      let currentVideos = [];
+
+      const render = (groupId, query) => {
+        feedBody.textContent = '';
+        let list = currentVideos;
+        if (query) {
+          const q = query.toLowerCase();
+          list = list.filter((v) => String(v.title || '').toLowerCase().includes(q) || String(v.channelTitle || '').toLowerCase().includes(q));
+        }
+        if (!list.length) {
+          feedBody.appendChild(h('div', { class: 'mtg-empty', text: 'No videos found. Select a group and click Refresh.' }));
+          return;
+        }
+        const grid = h('div', { class: 'mtg-feed-grid', style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;' });
+        for (const v of list) {
+          const chId = v.channelId || '';
+          const ch = data.channels[chId] || { id: chId, title: v.channelTitle || 'Unknown Channel', icon: '' };
+          grid.appendChild(renderWorkspaceFeedCard(v, ch));
+        }
+        feedBody.appendChild(grid);
+      };
+
+      const load = async (groupId) => {
+        abortCtrl?.abort();
+        abortCtrl = new AbortController();
+        feedBody.textContent = '';
+        feedBody.appendChild(h('div', { class: 'mtg-empty', text: 'Loading videos…' }));
+
+        const fetchFn = async (channelId) => {
+          try {
+            const res = await fetch(Feed.RSS_BASE + channelId, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: abortCtrl.signal });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const text = await res.text();
+            return Feed.parseRSSFeed(text);
+          } catch (e) {
+            if (e.name === 'AbortError') throw e;
+            return [];
+          }
+        };
+
+        try {
+          const result = await Feed.fetchGroupVideos(data.groups, groupId, fetchFn, { signal: abortCtrl.signal, concurrency: Feed.DEFAULT_CONCURRENCY });
+          currentVideos = result.videos;
+          render(groupId, '');
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+          feedBody.textContent = '';
+          feedBody.appendChild(h('div', { class: 'mtg-empty', text: 'Failed to load: ' + esc(e.message || String(e)) }));
+        }
+      };
+
+      select.addEventListener('change', () => {
+        const gid = select.value;
+        if (!gid) { currentVideos = []; feedBody.textContent = ''; return; }
+        load(gid);
+      });
+
+      gridBtn.addEventListener('click', () => { render(select.value, ''); });
+      listBtn.addEventListener('click', () => { render(select.value, ''); });
+      refreshBtn.addEventListener('click', () => {
+        const gid = select.value;
+        if (gid) load(gid);
+      });
+    }
+
+    renderWorkspaceFeedCard(video, channelInfo) {
+      const pubText = video.pubMs ? new Date(video.pubMs).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+      const viewsText = video.viewCount !== undefined ? video.viewCount + ' views' : '';
+      const contentType = video.link && video.link.includes('/shorts/') ? 'Shorts' : 'Video';
+      const typeColor = video.link && video.link.includes('/shorts/') ? '#7c4dff' : '#065fd4';
+
+      const card = h('div', { class: 'mtg-feed-card', style: 'height:260px;' });
+      const thumbWrap = h('div', { class: 'mtg-feed-thumb-wrap' });
+      const thumb = h('img', { class: 'mtg-feed-thumb', src: video.thumbnail || '', alt: '', loading: 'lazy' });
+      thumb.onerror = function () { this.style.display = 'none'; };
+      const typeBadge = h('span', { class: 'mtg-feed-type-badge', text: contentType, style: 'background:' + typeColor + ';' });
+      thumbWrap.appendChild(thumb); thumbWrap.appendChild(typeBadge);
+
+      const body = h('div', { class: 'mtg-feed-card-body', style: 'padding:8px;' });
+      const channelRow = h('div', { class: 'mtg-feed-channel-row', style: 'margin-bottom:6px;' });
+      const avatar = h('img', { class: 'mtg-feed-avatar', src: channelInfo.icon || '', alt: '' });
+      avatar.onerror = function () { this.style.display = 'none'; };
+      const channelInfoDiv = h('div', { class: 'mtg-feed-channel-info' });
+      const channelName = h('span', { class: 'mtg-feed-channel-name', text: channelInfo.title || channelInfo.id });
+      const pubDate = h('span', { class: 'mtg-feed-pub-date', text: pubText });
+      channelInfoDiv.appendChild(channelName); channelInfoDiv.appendChild(pubDate);
+      channelRow.appendChild(avatar); channelRow.appendChild(channelInfoDiv);
+
+      const title = h('h2', { class: 'mtg-feed-title', text: video.title || 'Unknown' });
+      const meta = h('div', { class: 'mtg-feed-meta' });
+      if (viewsText) meta.appendChild(h('span', { text: viewsText }));
+
+      const actions = h('div', { class: 'mtg-feed-actions' });
+      const openBtn = h('button', { class: 'mtg-feed-action-btn', 'aria-label': 'Open video', title: 'Open video', html: ICON.play });
+      const newTabBtn = h('button', { class: 'mtg-feed-action-btn', 'aria-label': 'Open in new tab', title: 'Open in new tab', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' });
+      openBtn.addEventListener('click', (e) => { e.stopPropagation(); if (video.link) window.location.href = video.link; });
+      newTabBtn.addEventListener('click', (e) => { e.stopPropagation(); if (video.link) window.open(video.link, '_blank'); });
+      actions.appendChild(openBtn); actions.appendChild(newTabBtn);
+
+      body.appendChild(channelRow); body.appendChild(title); body.appendChild(meta); body.appendChild(actions);
+      card.appendChild(thumbWrap); card.appendChild(body);
+
+      card.addEventListener('click', () => { if (video.link) window.location.href = video.link; });
+      return card;
     }
 
     // ---- sync ----
