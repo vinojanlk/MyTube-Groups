@@ -145,6 +145,7 @@ const els = {
   btnConfigureRadar: $('btnConfigureRadar'),
   btnAddChannel: $('btnAddChannel'),
   btnSyncSubscriptions: $('btnSyncSubscriptions'),
+  btnOpenSubscriptions: $('btnOpenSubscriptions'),
   syncStatus: $('syncStatus'),
   syncStatusText: $('syncStatusText'),
   syncMode: $('syncMode'),
