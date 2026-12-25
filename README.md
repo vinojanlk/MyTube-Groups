@@ -54,7 +54,7 @@ Build both packages:
 python scripts/pack.py
 ```
 
-This produces `mytube-groups-chrome.zip` (~129 KB, 27 entries) and `mytube-groups-firefox.zip` (~129 KB, 27 entries).
+This produces `mytube-groups-chrome.zip` (~139 KB, 29 entries) and `mytube-groups-firefox.zip` (~139 KB, 29 entries).
 
 ---
 
@@ -130,7 +130,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **262 tests, 0 failures.** (175 pre-existing + 17 Watch Tracker + 17 Nexus Deck + 21 Community Pulse + 18 Icon Studio + 32 Play All + Nexus Alerts tests.)
+Baseline: **281 tests, 0 failures.** (includes all prior phases plus Nexus Sync backup/snapshot tests)
 
 No Selenium is used. Tests run in Node directly.
 
@@ -178,7 +178,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **262 tests, 0 failures.** (includes all prior phases plus Play All + Nexus Alerts)
+Baseline: **281 tests, 0 failures.** (includes all prior phases plus Nexus Sync backup/snapshot tests)
 
 No Selenium is used. Tests run in Node directly.
 

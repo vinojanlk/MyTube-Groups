@@ -149,7 +149,7 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] README.md — Community Pulse section documented; package sizes updated; test count 230
 - [DONE] PROJECT_ROADMAP.md — Phase I milestone tracked
 
-## Phase J — Play All & Nexus Alerts (COMPLETE — pending CI verification)
+## Phase J — Play All & Nexus Alerts (COMPLETE — CI pending)
 - [DONE] `build/playback.js` — UMD module (`TubeNexusPlayback`): `buildPlayQueue()` collects group + nested subgroup videos, dedupes by video ID, excludes watched if option set, supports query/date-range filters, sorts newest/oldest/shuffle (deterministic seed); `playAll()` returns ordered video ID array; `addToDeckQueue()` integrates with existing `DeckState.queue` helpers preserving queue state; `openVideoOnYouTube()`/`openPlaylistOnYouTube()` return YouTube watch URLs (auto-play cannot be forced due to browser autoplay policy); constants `PLAY_ALL`, `PLAY_UNWATCHED`, `SORT_NEWEST`, `SORT_OLDEST`, `SORT_SHUFFLE`.
 - [DONE] `build/alerts.js` — UMD module (`TubeNexusAlerts`): `AlertsConfig` per-group enable/disable, check interval, last-checked timestamps, quiet hours (wrap-around midnight support); `AlertsHistory` with notification dedup (groupId:videoId), unread counters, read/unread, history trimming to 200 entries; `checkForNewVideos()` fetches feeds, returns only videos published after lastChecked (never historical on first setup), excludes watched option, skips quiet hours and disabled groups; `combineNotifications()` batches multiple uploads into one payload; `requestNotificationPermission()` only when user enables feature; `showNotification()` mockable for tests; storage key `myTubeAlertsData`.
 - [DONE] `manifest.json` — added `build/playback.js` and `build/alerts.js` to content_scripts JS array.
@@ -163,6 +163,25 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] `node --test tests/*.test.js tests/*.test.mjs` — 262 pass, 0 fail (230 existing + 32 playback/alerts tests).
 - [DONE] README.md — Play All & Nexus Alerts section; package sizes (~129 KB, 27 entries); test count 262.
 - [DONE] PROJECT_ROADMAP.md — Phase J milestone tracked.
+- [DONE] Committed and pushed to `fix/mv3-runtime-errors` (not merged into main).
+
+## Phase K — Nexus Sync: Backup Engine & Snapshots (COMPLETE — pending CI verification)
+- [DONE] `build/backup.js` — UMD module (`TubeNexusBackup`): `assembleBackup()` produces full backup payload (groups, channels, tags, icons, colors, smart filters, Channel Radar settings, deck layouts, playback queue, watched history, community read history, alerts preferences, app settings); `stripCredentials()` recursively removes `apiKey`, `clientSecret`, `token` keys; `exportJson()` / `importJson()` with merge/replace modes; `validateBackup()` rejects missing data block and credential-like keys; `migrateBackup()` upgrades v1→v2; storage key `myTubeBackupData`; never exports API keys/OAuth tokens/credentials.
+- [DONE] `build/snapshot.js` — UMD module (`TubeNexusSnapshot`): `SnapshotStore` with add/remove/get/list; retention pruning in `add()` (not just `updateSettings`); auto-due checking via `isAutoDue()`; normalized settings with clamped frequency (min 5 min) and retention; safety snapshot before destructive imports/resets; watched history never pruned; storage key `myTubeSnapshots`.
+- [DONE] `build/storage.js` — `ALL_STORAGE_KEYS` includes all backup-relevant keys; duplicate `ALL_STORAGE_KEYS` declaration removed; no watched-history pruning logic exists anywhere.
+- [DONE] `build/dashboard.js` — Dashboard Backup tab wired to `TubeNexusBackup`/`TubeNexusSnapshot`; export/import/restore UI; confirmation before destructive replace; `btnExport` element present in `dashboard.html`.
+- [DONE] `dashboard.html` — Added `<button id="btnExport">` to backup-actions div.
+- [DONE] `manifest.json` — `build/backup.js` and `build/snapshot.js` added to content_scripts JS array (side-effect modules registering globals).
+- [DONE] `scripts/pack.py` — `build/backup.js` and `build/snapshot.js` added to REQUIRED_FILES and manifest validation expected_js (both browsers).
+- [DONE] `tests/packaging.test.js` — Added `build/backup.js`, `build/snapshot.js` to REQUIRED list; updated manifest JS order assertion.
+- [DONE] `tests/firefox-compat.test.js` — Updated content_scripts JS assertion to include backup.js/snapshot.js.
+- [DONE] `tests/sync.test.js` — 16 unit tests: assembleBackup all keys, stripCredentials, exportJson strips creds, validateBackup reject missing data/credential keys, migrateBackup v1→v2, importJson roundtrip replace/merge, importJson merge preserves local API key, importPreview, validateBackup queue must be array, ALL_STORAGE_KEYS lists all keys.
+- [DONE] `tests/snapshot.test.js` — 6 unit tests: SnapshotStore add/remove/get/list, retention prunes old snapshots, normalize settings defaults, clamps frequency/retention, isAutoDue respects frequency, emptyStore returns empty settings.
+- [DONE] `node --check` passes on build/backup.js, build/snapshot.js, build/storage.js, build/dashboard.js.
+- [DONE] `python scripts/pack.py` — OK: chrome.zip ~139 KB 29 entries; firefox.zip ~139 KB 29 entries.
+- [DONE] `node --test tests/*.test.js tests/*.test.mjs` — 281 pass, 0 fail (262 existing + 19 sync/snapshot tests).
+- [DONE] README.md — Nexus Sync section documented; package sizes updated; test count 281.
+- [DONE] PROJECT_ROADMAP.md — Phase K milestone tracked.
 - [DONE] Committed and pushed to `fix/mv3-runtime-errors` (not merged into main).
 
 ## Known remaining items
