@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TubeNexus AI — Settings</title>
+  <link rel="stylesheet" href="../build/popup.css">
+</head>
+<body>
+  <header class="popup-header">
+    <div class="brand">
+      <img class="brand-icon" src="../icons/icon_128.png" alt="TubeNexus AI" width="24" height="24">
+      <span class="brand-text">TubeNexus AI</span>
+    </div>
+    <button class="btn-open-dashboard" id="btnOpenDashboard" type="button">Open Full Dashboard</button>
+  </header>
+
+  <nav class="tabs" aria-label="Settings tabs">
+    <button class="tab active" id="tabSettings" type="button" role="tab" aria-selected="true">Settings</button>
+    <button class="tab" id="tabNotifications" type="button" role="tab" aria-selected="false">Notifications</button>
+    <button class="tab" id="tabBackup" type="button" role="tab" aria-selected="false">Backup</button>
+  </nav>
+
+  <main class="panels">
+    <!-- ============ SETTINGS ============ -->
+    <section class="panel active" id="panelSettings" aria-hidden="false">
+      <h2 class="panel-title">Settings</h2>
+      <div class="setting-group">
+        <label class="toggle-row">
+          <span>Hide group icons</span>
+          <input type="checkbox" id="chkHideGroupIcons">
+        </label>
+        <label class="toggle-row">
+          <span>Hide new-video counts</span>
+          <input type="checkbox" id="chkHideCounts">
+        </label>
+        <label class="toggle-row">
+          <span>Hide watched videos</span>
+          <input type="checkbox" id="chkHideWatched">
+        </label>
+        <label class="toggle-row">
+          <span>Automatic watched tracking</span>
+          <input type="checkbox" id="chkAutoTrackWatched">
+        </label>
+        <label class="field-row">
+          <span>Watched percentage threshold</span>
+          <input type="number" id="selWatchedThreshold" min="1" max="100" value="85" style="width:72px">
+          <span class="field-unit">%</span>
+        </label>
+        <label class="toggle-row">
+          <span>Dark theme</span>
+          <input type="checkbox" id="chkDarkTheme">
+        </label>
+      </div>
+    </section>
+
+    <!-- ============ NOTIFICATIONS ============ -->
+    <section class="panel" id="panelNotifications" hidden aria-hidden="true">
+      <h2 class="panel-title">Notifications</h2>
+      <div class="setting-group">
+        <label class="toggle-row">
+          <span>Enable group notifications</span>
+          <input type="checkbox" id="chkEnableNotifications">
+        </label>
+        <label class="toggle-row">
+          <span>Quiet hours</span>
+          <input type="checkbox" id="chkQuietHours">
+        </label>
+        <label class="field-row">
+          <span>Quiet hours start</span>
+          <input type="time" id="selQuietStart" style="width:110px">
+        </label>
+        <label class="field-row">
+          <span>Quiet hours end</span>
+          <input type="time" id="selQuietEnd" style="width:110px">
+        </label>
+      </div>
+      <div class="action-group">
+        <button class="btn ghost" id="btnNotificationHistory" type="button">Open notification history</button>
+      </div>
+    </section>
+
+    <!-- ============ BACKUP ============ -->
+    <section class="panel" id="panelBackup" hidden aria-hidden="true">
+      <h2 class="panel-title">Backup</h2>
+      <div class="action-group">
+        <button class="btn primary" id="btnExportBackup" type="button">Export JSON backup</button>
+        <button class="btn ghost" id="btnImportBackup" type="button">Import JSON backup</button>
+      </div>
+      <div class="setting-group">
+        <label class="toggle-row">
+          <span>Automatic local snapshots</span>
+          <input type="checkbox" id="chkAutoSnapshots">
+        </label>
+        <label class="field-row">
+          <span>Snapshot frequency</span>
+          <input type="number" id="selSnapshotFrequency" min="5" max="10080" value="60" style="width:72px">
+          <span class="field-unit">min</span>
+        </label>
+        <label class="field-row">
+          <span>Keep snapshots</span>
+          <input type="number" id="selSnapshotRetention" min="1" max="100" value="10" style="width:72px">
+          <span class="field-unit">items</span>
+        </label>
+      </div>
+      <div class="action-group">
+        <button class="btn ghost" id="btnManageSnapshots" type="button">Manage local snapshots</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="popup-footer">
+    <span>Designed by VINOJAN</span>
+    <div class="status" id="popupStatus"></div>
+  </footer>
+
+  <input type="file" id="fileImport" accept="application/json,.json" hidden>
+  <script src="../build/popup.js"></script>
+</body>
+</html>

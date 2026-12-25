@@ -65,6 +65,9 @@ REQUIRED_FILES = [
     "icons/icon_48.png",
     "icons/icon_128.png",
     "icons/icon_256.png",
+    "popup/popup.html",
+    "popup/popup.css",
+    "popup/popup.js",
 ]
 
 FIREFOX_BACKGROUND = {

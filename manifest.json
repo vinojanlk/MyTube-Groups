@@ -68,7 +68,7 @@
     "type": "module"
   },
   "action": {
-    "default_popup": "dashboard.html",
+    "default_popup": "popup/popup.html",
     "default_title": "TubeNexus AI"
   }
 }
