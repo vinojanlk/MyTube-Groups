@@ -119,3 +119,23 @@ test('manifest.json keeps host URLs out of permissions', () => {
   }
   assert.ok(m.host_permissions && m.host_permissions.includes('https://www.youtube.com/*'));
 });
+
+test('generated manifests use numeric version format', () => {
+  // Numeric version regex: 1-4 dot-separated non-negative integers, no leading zeros (except "0").
+  const versionRe = /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/;
+
+  for (const zipFile of ['mytube-groups-chrome.zip', 'mytube-groups-firefox.zip']) {
+    const zipPath = path.join(ROOT, 'release', zipFile);
+    const out = execSync(
+      'powershell -NoProfile -Command \"& {Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[System.IO.Compression.ZipFile]::OpenRead(\'' + zipPath + '\'); $e=$z.GetEntry(\'manifest.json\'); $s=$e.Open(); $r=New-Object System.IO.StreamReader($s); $t=$r.ReadToEnd(); $r.Close(); $s.Close(); $z.Dispose(); Write-Output $t}\"',
+      { cwd: ROOT, encoding: 'utf8', windowsHide: true }
+    );
+    const m = JSON.parse(out);
+    assert.ok(versionRe.test(m.version),
+      zipFile + ' manifest version "' + m.version + '" is not numeric dot-separated format');
+    // version_name, if present, may contain non-numeric text (e.g. "0.9.0 Beta").
+    if (m.version_name) {
+      assert.strictEqual(typeof m.version_name, 'string');
+    }
+  }
+});
