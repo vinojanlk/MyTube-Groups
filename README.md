@@ -1,6 +1,17 @@
 # 🌌 TubeNexus AI
 
-> Organize smarter. Discover deeper. Watch better.
+![TubeNexus AI Hero Banner](assets/branding/github-hero.png)
+
+<div align="center">
+
+[![Chrome Web Store](https://img.shields.io/badge/Chrome-Extension-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white)](https://chrome.google.com/webstore)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox-Add--on-FF7100?style=for-the-badge&logo=firefox-browser&logoColor=white)](https://addons.mozilla.org)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-333333?style=for-the-badge&logo=google-chrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+
+</div>
+
+> **Organize smarter. Discover deeper. Watch better.**
 
 **TubeNexus AI** is a browser extension that organizes your YouTube subscriptions into nested groups with smart tags and optional AI-powered categorization. Manage your channels directly inside YouTube with a native sidebar and full-width management workspace.
 
@@ -28,6 +39,41 @@
 - **Nexus Deck** — Professional multi-column video management workspace opened from YouTube. Each column shows a subscription group, nested group, channel, selected tags, saved smart filter, or playlist with independent configuration (title, icon, width, sorting, filtering, watched-state hide). Columns are independently scrollable, draggable/reorderable, resizable, and persist their layouts. Includes a playback queue (add/remove/reorder/clear/play-next), cached unwatched counts, and fullscreen mode. Built on Nexus Feed, Watch Tracker, Smart Filters, and Icon Studio — no duplicated functionality.
 - **Community Pulse** — Dedicated community posts interface integrated with Nexus Groups, Nexus Feed and Nexus Deck. Each group shows community posts from member channels with read/unread tracking, refresh, search, and channel Posts page links. No authorized public data source exists for YouTube community posts, so posts are shown via clearly labeled channel Posts page links (no fabricated data).
 - **Play All & Nexus Alerts** — Group-based playback management (play all / unwatched only, newest/oldest/shuffle ordering, nested subgroups, deduped video IDs, integration with the Nexus Deck playback queue, YouTube watch URLs) plus optional group-specific notifications (enable/disable per group, custom checking intervals, quiet hours, new upload detection, notification dedup + history, click-to-open video, permission requested only when enabled, no historical notifications on first setup).
+
+---
+
+## 🤖 AI Intelligence Center (optional)
+
+![AI Intelligence Center](assets/branding/ai-intelligence.png)
+
+The AI tab is entirely optional. No AI features run unless you configure them.
+
+### Setup
+
+1. Open the dashboard → **AI Intelligence** tab.
+2. Enter your **Gemini API key** (you control it; it is stored locally only).
+3. Toggle the mask to show/hide the key.
+4. Click **Test connection** to verify.
+5. Select a model (fetched dynamically from the Gemini API — no hardcoded names).
+6. Choose language (English, Tamil, Sinhala) and batch size.
+7. Optionally add custom categorization instructions.
+8. Grant consent, then click **Auto Categorize Channels**.
+
+### What AI does
+
+- Categorizes channels into 1–3 categories from a fixed list.
+- Generates smart tags with names and hex colors.
+- Suggests nested group names.
+- Supports batch processing for 1,000+ channels.
+- Caches previous classifications; only uncategorized/changed channels are reprocessed.
+- Falls back to local rule-based categorization if the API is unavailable.
+- Respects API rate limits; includes retry/error handling.
+
+### Security
+
+- Your API key is **never committed, never logged, never sent to content scripts or backups**.
+- Consent is required before any channel metadata is sent to Gemini.
+- Local rule-based fallback works without any API key.
 
 ---
 
@@ -78,39 +124,6 @@ Progress and cancellation are fully functional.
 
 ---
 
-## 🤖 AI Intelligence Center (optional)
-
-The AI tab is entirely optional. No AI features run unless you configure them.
-
-### Setup
-
-1. Open the dashboard → **AI Intelligence** tab.
-2. Enter your **Gemini API key** (you control it; it is stored locally only).
-3. Toggle the mask to show/hide the key.
-4. Click **Test connection** to verify.
-5. Select a model (fetched dynamically from the Gemini API — no hardcoded names).
-6. Choose language (English, Tamil, Sinhala) and batch size.
-7. Optionally add custom categorization instructions.
-8. Grant consent, then click **Auto Categorize Channels**.
-
-### What AI does
-
-- Categorizes channels into 1–3 categories from a fixed list.
-- Generates smart tags with names and hex colors.
-- Suggests nested group names.
-- Supports batch processing for 1,000+ channels.
-- Caches previous classifications; only uncategorized/changed channels are reprocessed.
-- Falls back to local rule-based categorization if the API is unavailable.
-- Respects API rate limits; includes retry/error handling.
-
-### Security
-
-- Your API key is **never committed, never logged, never sent to content scripts or backups**.
-- Consent is required before any channel metadata is sent to Gemini.
-- Local rule-based fallback works without any API key.
-
----
-
 ## 👁️ Watch Tracker
 
 TubeNexus AI tracks watched video state locally only — no data leaves your browser, nothing is sent to Gemini, and YouTube's account-wide watch history is never modified.
@@ -125,6 +138,31 @@ TubeNexus AI tracks watched video state locally only — no data leaves your bro
 - **Mark as Watched controls** — Compact buttons/badges on video cards with a watched badge, optional dimmed thumbnail, Hide Watched toggle, and Mark as Unwatched action. All native YouTube controls are preserved.
 - **Group intelligence** — Unwatched video counts per group, including nested subgroup channels, deduplicated. Sidebar counters update immediately. Cached counts are clearly distinguished from complete channel history.
 - **Local & private** — Watched history is stored under `myTubeWatchedData` in local storage only. Preserved during JSON backup and restore. Synchronized across open browser tabs via `storage.onChanged`.
+
+---
+
+## 📸 Screenshots
+
+Real product screenshots are organized in [`docs/screenshots/`](docs/screenshots/).
+
+<details>
+<summary>View screenshots directory contents</summary>
+
+```
+docs/screenshots/
+├── dashboard-dark.png
+├── dashboard-light.png
+├── sidebar-groups.png
+├── workspace-feed.png
+├── deck-layout.png
+├── icon-studio.png
+├── backup-center.png
+├── ai-intelligence-center.png
+└── alerts-notifications.png
+</details>
+</details>
+
+*Note: Screenshot assets are added as they become available. Placeholders will be replaced with real captures during the beta presentation phase.*
 
 ---
 
@@ -223,4 +261,7 @@ See [PRIVACY.md](PRIVACY.md).
 
 ---
 
-*TubeNexus AI is an independent project and is not affiliated with YouTube or Google.*
+<div align="center">
+  <p><strong>TubeNexus AI</strong> — Your Content. Your Intelligence. Your Universe.</p>
+  <p>Developed by <strong>VINOJAN</strong> · An independent project not affiliated with YouTube or Google.</p>
+</div>

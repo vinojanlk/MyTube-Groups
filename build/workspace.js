@@ -227,7 +227,7 @@
     buildShell() {
       const shell = h('div', { class: 'tn-shell' });
       const bar = h('div', { class: 'tn-bar' });
-      const brand = h('div', { class: 'tn-brand', html: ICON.folder + '<span>TubeNexus AI</span>' });
+      const brand = h('div', { class: 'tn-brand', html: '<img src="assets/branding/logo-master.png" alt="TubeNexus AI" width="24" height="24" style="display:block;"><span>TubeNexus AI</span>' });
       const title = h('span', { class: 'tn-title', text: 'Subscription Manager' });
       const close = h('button', { class: 'tn-btn-close', 'aria-label': 'Close manager', title: 'Close', html: ICON.close });
       bar.appendChild(brand);
