@@ -26,4 +26,5 @@ jobs:
         run: python scripts/pack.py
 
       - name: Run regression tests
+        shell: bash
         run: node --test tests/*.test.js tests/*.test.mjs
