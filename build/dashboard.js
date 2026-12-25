@@ -1414,7 +1414,7 @@ function withTimeout(promise, ms, what) {
           else resolve(result);
         });
       }),
-      10000,
+      15000,
       'active-tab discovery'
     );
 
