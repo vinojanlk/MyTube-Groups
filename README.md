@@ -20,6 +20,7 @@
 - **Automatic subscription synchronization** — Manual sync from YouTube's subscriptions page; fast 1,000-channel discovery engine. Groups, tags, and channel assignments are preserved.
 - **Channel management** — Add group, add to new group, remove from all groups, unsubscribe with confirmation, set groups.
 - **Smart tags & Unlimited Smart Filters** — Unlimited simultaneous tag & group selection with ANY (OR), ALL (AND), and NOT exclusion, searchable filter chips, unassigned/uncategorized toggles, saved smart filters, and real-time channel counts.
+- **Icon Studio** — Customize group icons with a searchable offline bundled SVG library (categories, pagination, caching), emoji picker, optional on-demand Iconify online search, local PNG/JPEG/WebP image upload with client-side resizing/compression, custom colors, favorites, recents, hide-icon toggle, and live preview. Icons render consistently across the YouTube sidebar, nested groups, Groups manager, and native workspace, and persist in JSON backups.
 - **Channel Radar** — Configurable activity statuses (`🟢 Active`, `🟡 Quiet`, `🔴 Inactive`, `⚪ Unknown`) with customizable thresholds, labels, colors, per-channel overrides, status filtering/sorting, and cached RSS refresh (never fabricates activity; unverified channels remain Unknown).
 - **AI Intelligence Center (optional)** — Bring-your-own Gemini API key for AI-powered channel categorization, smart tags, and nested group suggestions. Local rule-based fallback included. Your key never leaves your browser.
 

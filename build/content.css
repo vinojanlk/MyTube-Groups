@@ -105,6 +105,8 @@ html[dark], html[dark="true"], body[dark] {
 .mtg-caret svg { rotate: 90deg; }
 .mtg-caret.collapsed svg { rotate: 0deg; }
 .mtg-caret-empty { width: 18px; height: 18px; flex: 0 0 auto; }
+.mtg-group-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 16px; height: 16px; }
+.mtg-group-icon .tn-group-icon { display: inline-block; object-fit: cover; border-radius: 3px; }
 .mtg-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mtg-count {
   font-size: 11px; color: var(--mtg-text-secondary);

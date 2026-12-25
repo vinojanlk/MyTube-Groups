@@ -374,9 +374,15 @@
       const li = h('li', { style: 'display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;' });
       li.style.paddingLeft = (8 + row.depth * 14) + 'px';
       const caret = h('button', { class: 'mtg-icon-btn', html: ICON.chevronDown, style: 'width:22px;height:22px;font-size:12px;' });
+      const Icons = globalThis.TubeNexusIcons;
+      const g = data && data.groups ? data.groups[row.id] : null;
+      const iconHtml = (Icons && g && !g.iconHidden && g.icon)
+        ? Icons.renderIconMarkup(g.icon, { size: 15, color: g.iconColor, hidden: g.iconHidden, className: 'tn-group-icon' })
+        : '';
+      const iconSpan = iconHtml ? h('span', { html: iconHtml, style: 'display:inline-flex;align-items:center;flex:0 0 auto;' }) : null;
       const name = h('span', { class: 'mtg-cell-name', text: row.name, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' });
       const count = h('span', { text: String(row.channelCount), style: 'font-size:11px;color:#606060;background:#f2f2f2;padding:1px 6px;border-radius:10px;' });
-      li.appendChild(caret); li.appendChild(name); li.appendChild(count);
+      li.appendChild(caret); if (iconSpan) li.appendChild(iconSpan); li.appendChild(name); li.appendChild(count);
       li.addEventListener('click', () => {
         this.state.selection.clear();
         this.switchView('channels');
@@ -433,7 +439,13 @@
         for (const ch of list) {
           const tr = h('tr');
           const groupIds = ch.groups || [];
-          const groupChips = groupIds.map((gid) => data.groups[gid]).filter(Boolean).slice(0, 2).map((g) => '<span class="mtg-chip mtg-chip-group">' + esc(g.name) + '</span>').join('');
+          const Icons = globalThis.TubeNexusIcons;
+          const groupChips = groupIds.map((gid) => data.groups[gid]).filter(Boolean).slice(0, 2).map((g) => {
+            const ic = (Icons && !g.iconHidden && g.icon)
+              ? Icons.renderIconMarkup(g.icon, { size: 12, color: g.iconColor, hidden: g.iconHidden, className: 'tn-group-icon' })
+              : '';
+            return '<span class="mtg-chip mtg-chip-group">' + ic + esc(g.name) + '</span>';
+          }).join('');
           const watched = (ch.watched || []).length;
           const statusHtml = '<span class="mtg-cell-status">' + (watched ? watched + ' watched' : 'Active') + '</span>';
           const actionHtml =

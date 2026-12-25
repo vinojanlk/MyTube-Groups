@@ -13,6 +13,12 @@ TubeNexus AI includes or depends on the following third-party components:
   Used only in the optional AI Intelligence Center when the user supplies their own API key and grants consent.
   Terms: https://ai.google.dev/terms
 
+## Icon Studio (optional online search & license compatibility)
+
+- **Lucide Icons** — ISC License (https://lucide.dev/license). Reference 24x24 stroke geometry style. No external Lucide bundle is shipped inside the extension.
+- **Tabler Icons** — MIT License (https://github.com/tabler/tabler-icons/blob/main/LICENSE). Supported open-source icon provider architecture.
+- **Iconify Public API** — MIT License for the API server (individual icon sets retain their own open-source licenses; https://iconify.design/docs/api/). Optional on-demand online search only; no icons are downloaded unless the user explicitly searches online.
+
 ## No other runtime dependencies
 
 The extension itself has no third-party runtime libraries. All extension code (core.js, dashboard.js, workspace.js, content.js, background.js) is original work by the author.

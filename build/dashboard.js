@@ -113,6 +113,7 @@ const els = {
   paneMeta: $('groupPaneMeta'),
   paneChannels: $('groupPaneChannels'),
   paneNoChannels: $('groupPaneNoChannels'),
+  btnGroupIcon: $('btnGroupIcon'),
   btnGroupRename: $('btnGroupRename'),
   btnGroupSub: $('btnGroupSub'),
   btnGroupDelete: $('btnGroupDelete'),
@@ -442,6 +443,13 @@ function renderTree() {
     toggle.setAttribute('aria-label', expanded ? 'Collapse group' : 'Expand group');
     toggle.innerHTML = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
+    const Icons = globalThis.TubeNexusIcons;
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'tree-icon';
+    iconSpan.innerHTML = Icons
+      ? Icons.renderIconMarkup(row.group.icon, { size: 15, color: row.group.iconColor, hidden: row.group.iconHidden, className: 'tn-group-icon' })
+      : '';
+
     const name = document.createElement('span');
     name.className = 'tree-name';
     name.textContent = row.group.name;
@@ -453,6 +461,8 @@ function renderTree() {
     const actions = document.createElement('span');
     actions.className = 'tree-actions';
     actions.innerHTML =
+      '<button type="button" class="icon-btn subtle" data-act="icon" data-id="' + esc(row.group.id) + '" title="Change icon" aria-label="Change icon">' +
+        '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></button>' +
       '<button type="button" class="icon-btn subtle" data-act="add-sub" data-id="' + esc(row.group.id) + '" title="Add subgroup" aria-label="Add subgroup">' +
         '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' +
       '<button type="button" class="icon-btn subtle" data-act="rename" data-id="' + esc(row.group.id) + '" title="Rename group" aria-label="Rename group">' +
@@ -461,6 +471,7 @@ function renderTree() {
         '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>';
 
     line.appendChild(toggle);
+    if (!row.group.iconHidden) line.appendChild(iconSpan);
     line.appendChild(name);
     line.appendChild(count);
     line.appendChild(actions);
@@ -493,7 +504,11 @@ function renderPane() {
 
   const chain = groupChain(groups, group.id);
   els.paneCrumb.textContent = chain.slice(0, -1).map((g) => g.name).join(' / ');
-  els.paneTitle.textContent = group.name;
+  const Icons = globalThis.TubeNexusIcons;
+  const iconHtml = Icons && !group.iconHidden
+    ? Icons.renderIconMarkup(group.icon, { size: 18, color: group.iconColor, hidden: group.iconHidden, className: 'tn-group-icon pane-icon' }) + ' '
+    : '';
+  els.paneTitle.innerHTML = iconHtml + esc(group.name);
 
   const subgroupCount = Object.values(groups).filter((g) => g.parentId === group.id).length;
   const channelCount = (group.channels || []).length;
@@ -523,7 +538,11 @@ function renderPane() {
 }
 
 function chipForGroup(group) {
-  return '<span class="chip group-chip">' + esc(group.name) + '</span>';
+  const Icons = globalThis.TubeNexusIcons;
+  const iconHtml = Icons && !group.iconHidden && group.icon
+    ? Icons.renderIconMarkup(group.icon, { size: 12, color: group.iconColor, hidden: group.iconHidden, className: 'tn-group-icon' })
+    : '';
+  return '<span class="chip group-chip">' + iconHtml + esc(group.name) + '</span>';
 }
 
 function chipForTag(tag) {
@@ -874,6 +893,328 @@ async function renameGroupFlow(groupId) {
     toast('Group renamed');
   } catch (err) {
     toast(err.message || 'Could not rename group', 'error');
+  }
+}
+
+async function openIconStudioFlow(groupId) {
+  const Icons = globalThis.TubeNexusIcons;
+  const group = state.data.groups[groupId];
+  if (!group || !Icons) return;
+
+  let draftIcon = group.icon || '';
+  let draftColor = group.iconColor || '#8b7cf6';
+  let draftHidden = Boolean(group.iconHidden);
+  let activeTab = 'library';
+  let activeCat = 'All';
+  let searchQuery = '';
+  let page = 1;
+  let onlineItems = [];
+  let onlineHasMore = false;
+  let onlineTotal = 0;
+
+  const studioState = () => Object.assign({ recents: [], favorites: [] }, (state.data.settings && state.data.settings.iconStudio) || {});
+
+  const result = await openDialog({
+    title: 'Icon Studio — ' + group.name,
+    description: 'Choose from the offline library, emoji picker, optional Iconify online search, or upload a local PNG/JPEG/WebP image.',
+    wide: true,
+    confirmLabel: 'Apply icon',
+    renderBody(body) {
+      const root = document.createElement('div');
+      root.className = 'icon-studio';
+      root.innerHTML =
+        '<div class="is-preview-bar">' +
+          '<div class="is-preview-box" id="isPreviewBox"></div>' +
+          '<div class="is-preview-meta">' +
+            '<strong id="isPreviewName">' + esc(group.name) + '</strong>' +
+            '<span class="is-sub" id="isPreviewVal"></span>' +
+          '</div>' +
+          '<label class="is-color-label">Color <input type="color" id="isColor" value="' + safeColor(draftColor) + '"></label>' +
+          '<label class="is-hide-label"><input type="checkbox" id="isHide"' + (draftHidden ? ' checked' : '') + '> Hide icon</label>' +
+          '<button type="button" class="btn small ghost" id="isReset">Default</button>' +
+        '</div>' +
+        '<div class="is-tabs" role="tablist">' +
+          '<button type="button" class="btn small is-tab active" data-is-tab="library">Library</button>' +
+          '<button type="button" class="btn small is-tab" data-is-tab="emoji">Emoji</button>' +
+          '<button type="button" class="btn small is-tab" data-is-tab="online">Online</button>' +
+          '<button type="button" class="btn small is-tab" data-is-tab="upload">Upload</button>' +
+        '</div>' +
+        '<div id="isQuickRow" class="is-quick-row"></div>' +
+        '<div id="isSearchRow" class="is-search-row">' +
+          '<input type="text" id="isSearch" placeholder="Search icons…" aria-label="Search icons">' +
+          '<button type="button" class="btn small ghost" id="isSearchBtn" hidden>Search</button>' +
+        '</div>' +
+        '<div id="isCats" class="is-cats"></div>' +
+        '<div id="isGrid" class="is-grid"></div>' +
+        '<div id="isFooterRow" class="is-footer-row">' +
+          '<span id="isStatus" class="is-sub"></span>' +
+          '<button type="button" class="btn small ghost" id="isLoadMore" hidden>Load more</button>' +
+        '</div>' +
+        '<div id="isUploadPanel" class="is-upload-panel" hidden>' +
+          '<input type="file" id="isFileInput" accept="image/png,image/jpeg,image/webp">' +
+          '<p class="is-sub">PNG, JPEG, or WebP up to 2 MB. Resized and compressed locally in your browser (never uploaded).</p>' +
+          '<p class="is-error" id="isUploadErr" hidden></p>' +
+        '</div>' +
+        '<p class="is-license">Bundled SVG geometry inspired by Lucide (ISC) &amp; Tabler (MIT). Optional online search uses Iconify API.</p>';
+      body.appendChild(root);
+
+      const previewBox = root.querySelector('#isPreviewBox');
+      const previewVal = root.querySelector('#isPreviewVal');
+      const colorInput = root.querySelector('#isColor');
+      const hideInput = root.querySelector('#isHide');
+      const resetBtn = root.querySelector('#isReset');
+      const quickRow = root.querySelector('#isQuickRow');
+      const searchRow = root.querySelector('#isSearchRow');
+      const searchInput = root.querySelector('#isSearch');
+      const searchBtn = root.querySelector('#isSearchBtn');
+      const catsEl = root.querySelector('#isCats');
+      const gridEl = root.querySelector('#isGrid');
+      const statusEl = root.querySelector('#isStatus');
+      const loadMoreBtn = root.querySelector('#isLoadMore');
+      const uploadPanel = root.querySelector('#isUploadPanel');
+      const fileInput = root.querySelector('#isFileInput');
+      const uploadErr = root.querySelector('#isUploadErr');
+
+      const updatePreview = () => {
+        if (draftHidden) {
+          previewBox.innerHTML = '<span class="is-sub">Hidden</span>';
+          previewVal.textContent = 'Icon hidden for this group';
+        } else {
+          previewBox.innerHTML = Icons.renderIconMarkup(draftIcon, { size: 28, color: draftColor, className: 'tn-group-icon' });
+          previewVal.textContent = draftIcon ? (draftIcon.startsWith('data:') ? 'Custom image (local)' : draftIcon) : 'Default folder';
+        }
+      };
+
+      const renderQuick = () => {
+        const st = studioState();
+        quickRow.textContent = '';
+        const makeStrip = (title, items) => {
+          if (!items.length) return;
+          const wrap = document.createElement('div');
+          wrap.className = 'is-strip';
+          wrap.innerHTML = '<span class="is-label">' + title + '</span>';
+          for (const val of items.slice(0, 8)) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'is-cell small' + (draftIcon === val ? ' selected' : '');
+            btn.dataset.iconVal = val;
+            btn.title = val;
+            btn.innerHTML = Icons.renderIconMarkup(val, { size: 16, color: draftColor, className: 'tn-group-icon' });
+            wrap.appendChild(btn);
+          }
+          quickRow.appendChild(wrap);
+        };
+        makeStrip('Favorites', st.favorites || []);
+        makeStrip('Recent', st.recents || []);
+      };
+
+      const renderCats = () => {
+        catsEl.textContent = '';
+        if (activeTab !== 'library') { catsEl.hidden = true; return; }
+        catsEl.hidden = false;
+        const cats = ['All', ...Icons.getCategories()];
+        for (const c of cats) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip filter-chip' + (activeCat === c ? ' active' : '');
+          b.textContent = c;
+          b.addEventListener('click', () => { activeCat = c; page = 1; renderGrid(); });
+          catsEl.appendChild(b);
+        }
+      };
+
+      const makeIconCell = (val, label) => {
+        const st = studioState();
+        const isFav = (st.favorites || []).includes(val);
+        const wrap = document.createElement('div');
+        wrap.className = 'is-cell-wrap';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'is-cell' + (draftIcon === val ? ' selected' : '');
+        btn.dataset.iconVal = val;
+        btn.title = label;
+        btn.innerHTML = Icons.renderIconMarkup(val, { size: 20, color: draftColor, className: 'tn-group-icon' });
+        const fav = document.createElement('button');
+        fav.type = 'button';
+        fav.className = 'is-fav' + (isFav ? ' active' : '');
+        fav.dataset.favVal = val;
+        fav.title = isFav ? 'Remove from favorites' : 'Add to favorites';
+        fav.textContent = isFav ? '★' : '☆';
+        wrap.appendChild(btn);
+        wrap.appendChild(fav);
+        return wrap;
+      };
+
+      const renderGrid = async (append) => {
+        uploadPanel.hidden = activeTab !== 'upload';
+        searchRow.hidden = activeTab === 'upload';
+        searchBtn.hidden = activeTab !== 'online';
+        renderCats();
+
+        if (activeTab === 'upload') {
+          gridEl.textContent = '';
+          loadMoreBtn.hidden = true;
+          statusEl.textContent = 'Select a local image to resize & preview.';
+          return;
+        }
+
+        if (activeTab === 'emoji') {
+          gridEl.textContent = '';
+          loadMoreBtn.hidden = true;
+          const q = searchQuery.trim().toLowerCase();
+          let count = 0;
+          for (const [catName, list] of Object.entries(Icons.EMOJI_CATEGORIES)) {
+            if (q && !catName.toLowerCase().includes(q)) continue;
+            for (const em of list) {
+              gridEl.appendChild(makeIconCell(em, catName + ' ' + em));
+              count++;
+            }
+          }
+          statusEl.textContent = count + ' emojis';
+          return;
+        }
+
+        if (activeTab === 'online') {
+          if (!append) gridEl.textContent = '';
+          if (!searchQuery.trim()) {
+            loadMoreBtn.hidden = true;
+            statusEl.textContent = 'Enter a keyword and click Search to query Iconify online.';
+            return;
+          }
+          for (const it of onlineItems) {
+            if (!append || gridEl.querySelectorAll('[data-icon-val]').length < onlineItems.length) {
+              gridEl.appendChild(makeIconCell(it.value, it.id));
+            }
+          }
+          loadMoreBtn.hidden = !onlineHasMore;
+          statusEl.textContent = onlineItems.length + ' of ' + onlineTotal + ' online results';
+          return;
+        }
+
+        // Offline library
+        const res = await Icons.searchIcons({ query: searchQuery, category: activeCat, page, pageSize: 24 });
+        if (!append) gridEl.textContent = '';
+        for (const it of res.items) {
+          gridEl.appendChild(makeIconCell(it.value, it.name));
+        }
+        loadMoreBtn.hidden = !res.hasMore;
+        statusEl.textContent = Math.min(page * 24, res.total) + ' of ' + res.total + ' bundled icons' + (res.cached ? ' (cached)' : '');
+      };
+
+      const runOnlineSearch = async (append) => {
+        if (!searchQuery.trim()) return;
+        statusEl.textContent = 'Searching Iconify…';
+        try {
+          const res = await Icons.searchIconifyOnline({ query: searchQuery.trim(), page: append ? page : 1, pageSize: 24 });
+          if (append) onlineItems = [...onlineItems, ...res.items];
+          else { page = 1; onlineItems = res.items; gridEl.textContent = ''; }
+          onlineHasMore = res.hasMore;
+          onlineTotal = res.total;
+          for (const it of res.items) gridEl.appendChild(makeIconCell(it.value, it.id));
+          loadMoreBtn.hidden = !onlineHasMore;
+          statusEl.textContent = onlineItems.length + ' of ' + onlineTotal + ' online results' + (res.cached ? ' (cached)' : '');
+        } catch (err) {
+          statusEl.textContent = err.message || 'Online search failed';
+        }
+      };
+
+      root.addEventListener('click', async (ev) => {
+        const tabBtn = ev.target.closest('[data-is-tab]');
+        if (tabBtn) {
+          activeTab = tabBtn.dataset.isTab;
+          page = 1;
+          for (const t of root.querySelectorAll('[data-is-tab]')) t.classList.toggle('active', t === tabBtn);
+          renderGrid(false);
+          return;
+        }
+        const favBtn = ev.target.closest('[data-fav-val]');
+        if (favBtn) {
+          ev.stopPropagation();
+          const val = favBtn.dataset.favVal;
+          const out = Icons.toggleFavoriteIcon(state.data.settings, val);
+          state.data.settings = out.settings;
+          await updateSettings({ iconStudio: out.settings.iconStudio });
+          favBtn.classList.toggle('active', out.favorited);
+          favBtn.textContent = out.favorited ? '★' : '☆';
+          renderQuick();
+          return;
+        }
+        const pick = ev.target.closest('[data-icon-val]');
+        if (pick) {
+          draftIcon = pick.dataset.iconVal;
+          draftHidden = false;
+          hideInput.checked = false;
+          updatePreview();
+          for (const c of root.querySelectorAll('.is-cell')) c.classList.toggle('selected', c.dataset.iconVal === draftIcon);
+        }
+      });
+
+      colorInput.addEventListener('input', () => {
+        draftColor = colorInput.value;
+        updatePreview();
+        renderQuick();
+      });
+      hideInput.addEventListener('change', () => {
+        draftHidden = hideInput.checked;
+        updatePreview();
+      });
+      resetBtn.addEventListener('click', () => {
+        draftIcon = '';
+        draftColor = '';
+        draftHidden = false;
+        hideInput.checked = false;
+        updatePreview();
+      });
+      searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value;
+        if (activeTab !== 'online') { page = 1; renderGrid(false); }
+      });
+      searchBtn.addEventListener('click', () => runOnlineSearch(false));
+      loadMoreBtn.addEventListener('click', () => {
+        page++;
+        if (activeTab === 'online') runOnlineSearch(true);
+        else renderGrid(true);
+      });
+      fileInput.addEventListener('change', async () => {
+        uploadErr.hidden = true;
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await Icons.compressImageToDataUrl(file, { maxSize: 64, quality: 0.82 });
+          draftIcon = dataUrl;
+          draftHidden = false;
+          hideInput.checked = false;
+          updatePreview();
+          statusEl.textContent = 'Custom image ready (compressed locally).';
+        } catch (err) {
+          uploadErr.textContent = err.message || 'Invalid image';
+          uploadErr.hidden = false;
+        }
+      });
+
+      updatePreview();
+      renderQuick();
+      renderGrid(false);
+    }
+  });
+
+  if (!result) return;
+  try {
+    await mutate((d) => {
+      Core.setGroupIcon(d, groupId, {
+        icon: draftIcon,
+        iconColor: draftColor,
+        iconHidden: draftHidden
+      });
+      if (draftIcon && !draftHidden) {
+        d.settings = Icons.recordRecentIcon(d.settings, draftIcon);
+      }
+      return true;
+    });
+    await reload();
+    toast('Group icon updated');
+  } catch (err) {
+    toast(err.message || 'Could not update icon', 'error');
   }
 }
 
@@ -1748,7 +2089,8 @@ function wireEvents() {
     if (action) {
       event.stopPropagation();
       const id = action.dataset.id;
-      if (action.dataset.act === 'rename') await renameGroupFlow(id);
+      if (action.dataset.act === 'icon') await openIconStudioFlow(id);
+      else if (action.dataset.act === 'rename') await renameGroupFlow(id);
       else if (action.dataset.act === 'delete') await deleteGroupFlow(id);
       else if (action.dataset.act === 'add-sub') await createGroupFlow(id);
       return;
@@ -1808,6 +2150,11 @@ function wireEvents() {
   });
 
   // Group pane
+  if (els.btnGroupIcon) {
+    els.btnGroupIcon.addEventListener('click', () => {
+      if (state.selectedGroupId) openIconStudioFlow(state.selectedGroupId);
+    });
+  }
   els.btnGroupRename.addEventListener('click', () => {
     if (state.selectedGroupId) renameGroupFlow(state.selectedGroupId);
   });

@@ -24,6 +24,7 @@
       ],
       "js": [
         "build/core.js",
+        "build/icons.js",
         "build/discovery.js",
         "build/content.js",
         "build/workspace.js"

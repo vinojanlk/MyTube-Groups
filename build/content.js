@@ -227,6 +227,11 @@ function withTimeout(promise, ms, what) {
       });
     } else { caret.classList.add('mtg-caret-empty'); }
 
+    const Icons = globalThis.TubeNexusIcons;
+    const iconEl = (Icons && !g.iconHidden && g.icon)
+      ? h('span', { class: 'mtg-group-icon', html: Icons.renderIconMarkup(g.icon, { size: 15, color: g.iconColor, hidden: g.iconHidden, className: 'tn-group-icon' }) })
+      : null;
+
     const name = h('span', { class: 'mtg-name', text: row.name });
     const count = h('span', { class: 'mtg-count', text: String(row.channelCount) });
     const actions = h('span', { class: 'mtg-actions' });
@@ -234,7 +239,7 @@ function withTimeout(promise, ms, what) {
     const delBtn = h('button', { class: 'mtg-icon-btn', 'aria-label': 'Delete group', title: 'Delete', html: ICON.trash });
     actions.appendChild(renameBtn); actions.appendChild(delBtn);
 
-    rowEl.appendChild(caret); rowEl.appendChild(name); rowEl.appendChild(count); rowEl.appendChild(actions);
+    rowEl.appendChild(caret); if (iconEl) rowEl.appendChild(iconEl); rowEl.appendChild(name); rowEl.appendChild(count); rowEl.appendChild(actions);
 
     rowEl.addEventListener('click', async () => {
       // group selection: open manager filtered to this group via message

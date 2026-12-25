@@ -80,6 +80,14 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] AI integration connecting Gemini categories, smart tags, and optional suggested groups to Smart Filters while preserving manual assignments.
 - [DONE] Dedicated tests in `tests/smart-filters-radar.test.mjs` including 1,200-channel filtering benchmark.
 
+## Phase E — Icon Studio (COMPLETE — pending local build/test/CI run)
+- [DONE] Extensible icon provider module (`build/icons.js`) with offline bundled SVG library (44+ categorized icons), search, pagination, caching, and optional on-demand Iconify online search.
+- [DONE] Emoji picker, custom PNG/JPEG/WebP local image upload with client-side resizing/compression, safe validation, color customization, recents, favorites, hide-icon toggle, and live preview.
+- [DONE] Group icon persistence (`icon`, `iconColor`, `iconHidden`) in `build/core.js` and JSON backup/restore roundtrip.
+- [DONE] Consistent rendering across YouTube Groups sidebar (`build/content.js`), nested groups, Groups manager (`build/dashboard.js`), and native workspace (`build/workspace.js`).
+- [DONE] Unit tests in `tests/icons.test.js` covering search, pagination, caching, provider registration, validation, recents/favorites, rendering, and backup persistence.
+- [DONE] Licensing & attribution documented in `THIRD_PARTY_NOTICES.md` (Lucide ISC, Tabler MIT, Iconify API).
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).

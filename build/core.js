@@ -79,7 +79,10 @@
         order: Number.isFinite(g.order) ? g.order : 0,
         channels: Array.isArray(g.channels) ? [...new Set(g.channels.filter((c) => typeof c === 'string'))] : [],
         tags: Array.isArray(g.tags) ? [...new Set(g.tags)] : [],
-        collapsed: Boolean(g.collapsed)
+        collapsed: Boolean(g.collapsed),
+        icon: typeof g.icon === 'string' ? g.icon : '',
+        iconColor: /^#[0-9a-f]{3,8}$/i.test(String(g.iconColor || '')) ? String(g.iconColor) : '',
+        iconHidden: Boolean(g.iconHidden)
       };
     }
     // Break cycles in parent links
@@ -173,8 +176,25 @@
     let pid = parentId || null;
     if (pid && !data.groups[pid]) pid = null;
     const id = uid('group');
-    data.groups[id] = { id, name: clean, parentId: pid, order: nextOrder(data.groups, pid), channels: [], tags: [], collapsed: false };
+    data.groups[id] = {
+      id, name: clean, parentId: pid, order: nextOrder(data.groups, pid),
+      channels: [], tags: [], collapsed: false,
+      icon: '', iconColor: '', iconHidden: false
+    };
     return id;
+  }
+
+  function setGroupIcon(data, groupId, opts) {
+    const g = data.groups[groupId];
+    if (!g) throw new Error('Group not found');
+    const o = opts || {};
+    if (o.icon !== undefined) g.icon = typeof o.icon === 'string' ? o.icon : '';
+    if (o.iconColor !== undefined) {
+      const c = String(o.iconColor || '').trim();
+      g.iconColor = /^#[0-9a-f]{3,8}$/i.test(c) ? c : '';
+    }
+    if (o.iconHidden !== undefined) g.iconHidden = Boolean(o.iconHidden);
+    return { icon: g.icon, iconColor: g.iconColor, iconHidden: g.iconHidden };
   }
 
   function renameGroup(data, groupId, name) {
@@ -271,7 +291,9 @@
   function buildGroupTree(groups) {
     const nodes = Object.values(groups).map((g) => ({
       id: g.id, name: g.name, parentId: g.parentId, order: g.order || 0,
-      channels: g.channels || [], children: []
+      channels: g.channels || [],
+      icon: g.icon || '', iconColor: g.iconColor || '', iconHidden: Boolean(g.iconHidden),
+      children: []
     }));
     const map = new Map(nodes.map((n) => [n.id, n]));
     const roots = [];
@@ -468,7 +490,11 @@
     depth = depth || 0;
     const out = [];
     for (const n of roots || []) {
-      out.push({ id: n.id, name: n.name, parentId: n.parentId, depth, channelCount: (n.channels || []).length });
+      out.push({
+        id: n.id, name: n.name, parentId: n.parentId, depth,
+        channelCount: (n.channels || []).length,
+        icon: n.icon || '', iconColor: n.iconColor || '', iconHidden: Boolean(n.iconHidden)
+      });
       if (n.children && n.children.length) out.push(...flattenTree(n.children, depth + 1));
     }
     return out;
@@ -670,7 +696,7 @@
   return {
     STORAGE_KEY, DEFAULT_SETTINGS, DEFAULT_RADAR_CONFIG,
     uid, normalizeData, emptyData, normalizeRadarConfig, resolveChannelStatus,
-    createGroup, renameGroup, deleteGroup, getDescendantIds, moveGroup, reorderGroup,
+    createGroup, renameGroup, setGroupIcon, deleteGroup, getDescendantIds, moveGroup, reorderGroup,
     addChannelToGroup, removeChannelFromGroup, setChannelGroups, buildGroupTree,
     upsertChannel, removeChannel,
     createTag, renameTag, deleteTag, toggleChannelTag,
