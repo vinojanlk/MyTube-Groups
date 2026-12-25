@@ -290,28 +290,56 @@
         <section class="view" id="view-backup" data-view="backup" aria-labelledby="backupTitle" hidden>
           <header class="view-head">
             <div>
-              <h1 id="backupTitle">Backup</h1>
-              <p class="view-sub">Move your library between browsers. Files stay on your machine.</p>
+              <h1 id="backupTitle">Backup &amp; Data Center</h1>
+              <p class="view-sub">Local-only backup, snapshots, restore, and data management. Nothing leaves your machine.</p>
             </div>
           </header>
 
           <div class="backup-layout">
+
+            <!-- Overview -->
             <section class="panel card">
-              <h2>Export</h2>
-              <p class="card-body">Download every group, nested group, channel, tag and setting as one JSON file.</p>
+              <h2>Data overview</h2>
+              <p class="card-body">Everything stored locally in this browser. Credentials are never backed up.</p>
               <dl class="stat-list">
+                <div><dt>Groups</dt><dd id="statGroups">0</dd></div>
+                <div><dt>Channels</dt><dd id="statChannels">0</dd></div>
+                <div><dt>Tags</dt><dd id="statTags">0</dd></div>
+                <div><dt>Playlists</dt><dd id="statPlaylists">0</dd></div>
+                <div><dt>Watched videos</dt><dd id="statWatched">0</dd></div>
+                <div><dt>Deck columns</dt><dd id="statDeckColumns">0</dd></div>
+                <div><dt>Alerts history</dt><dd id="statAlertsHistory">0</dd></div>
+              </dl>
+              <p class="privacy-note" id="privacyNote"><strong>Private by design:</strong> API keys, OAuth tokens, and secrets are stripped from every backup and snapshot.</p>
+            </section>
+
+            <!-- Create backup / export -->
+            <section class="panel card">
+              <h2>Create backup</h2>
+              <p class="card-body">Download every group, channel, tag, watched video, deck layout, alert, and community read state as one JSON file.</p>
+              <dl class="stat-list" id="backupStats" hidden>
                 <div><dt>Groups</dt><dd id="backupGroups">0</dd></div>
                 <div><dt>Channels</dt><dd id="backupChannels">0</dd></div>
                 <div><dt>Tags</dt><dd id="backupTags">0</dd></div>
+                <div><dt>Watched</dt><dd id="backupWatched">0</dd></div>
+                <div><dt>Deck columns</dt><dd id="backupDeckColumns">0</dd></div>
+                <div><dt>Queue</dt><dd id="backupQueue">0</dd></div>
+                <div><dt>Community</dt><dd id="backupCommunity">0</dd></div>
+                <div><dt>Alerts</dt><dd id="backupAlerts">0</dd></div>
               </dl>
-              <button class="btn primary" id="btnExport" type="button">
-                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 4v14m0 0 4-4m-4 4-4-4"/><path d="M5 18h14"/></svg>
-                Download JSON
-              </button>
+              <div class="backup-actions">
+                <button class="btn primary" id="btnCreateBackup" type="button">
+                  <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 4v14m0 0 4-4m-4 4-4-4"/><path d="M5 18h14"/></svg>
+                  Create &amp; download backup
+                </button>
+                  <button class="btn" id="btnExport" type="button">Export backup</button>
+                <button class="btn ghost" id="btnRefreshBackupStats" type="button" title="Refresh stats">Refresh</button>
+              </div>
             </section>
 
+            <!-- Import -->
             <section class="panel card">
-              <h2>Import</h2>
+              <h2>Import backup</h2>
               <p class="card-body">Choose a backup file. You will see what it contains before anything is written.</p>
               <label class="file-drop" id="fileDrop">
                 <input type="file" id="importFile" accept="application/json,.json">
@@ -334,7 +362,81 @@
                 </div>
               </div>
             </section>
+
           </div>
+
+          <!-- Snapshots / restore history -->
+          <section class="panel card wide" id="snapshotSection" hidden>
+            <div class="panel-head">
+              <h2>Local snapshots</h2>
+              <p class="card-body">Automatic and manual restore points kept locally. Restore, preview, or delete a snapshot.</p>
+            </div>
+            <div class="snapshot-toolbar">
+              <button class="btn" id="btnCreateSnapshot" type="button">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20"/><path d="M12 6v6h6"/></svg>
+                Create snapshot now
+              </button>
+              <label class="field inline">
+                <span>Auto-snapshots</span>
+                <input type="checkbox" id="chkAutoSnapshot">
+              </label>
+              <label class="field inline">
+                <span>Every <span id="autoFreqDisplay">60</span> min</span>
+                <input type="number" id="autoFrequency" min="5" max="10080" value="60" style="width:60px">
+              </label>
+              <label class="field inline">
+                <span>Keep <span id="retentionDisplay">10</span></span>
+                <input type="number" id="retentionCount" min="1" max="100" value="10" style="width:60px">
+              </label>
+            </div>
+
+            <div class="snapshot-list-wrap">
+              <table class="table" id="snapshotTable">
+                <thead>
+                  <tr>
+                    <th>Name</th><th>Created</th><th>Size</th><th>Keys</th><th>Type</th><th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="snapshotBody"></tbody>
+              </table>
+              <div class="empty" id="snapshotEmpty" hidden>
+                <p class="empty-title">No snapshots yet</p>
+                <p class="empty-body">Create your first snapshot to have a restore point.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Storage usage -->
+          <section class="panel card wide" id="storageSection" hidden>
+            <h2>Storage usage</h2>
+            <p class="card-body">Approximate size of each data block in local extension storage.</p>
+            <table class="table" id="storageTable">
+              <thead>
+                <tr><th>Data block</th><th>Size</th><th>Items</th></tr>
+              </thead>
+              <tbody id="storageBody"></tbody>
+            </table>
+          </section>
+
+          <!-- Privacy / cloud sync settings -->
+          <section class="panel card wide" id="privacySection" hidden>
+            <h2>Privacy &amp; sync settings</h2>
+            <p class="card-body">TubeNexus AI is local-only. No account, no server, no paywall. Optional cloud sync (Google Drive appDataFolder) requires external OAuth setup and is intentionally not bundled.</p>
+            <div class="field">
+              <label class="checkbox">
+                <input type="checkbox" id="chkCloudSync"> Enable cloud sync (Google Drive) — requires manual OAuth setup
+              </label>
+              <p class="hint">Not required for local backup. If enabled, you must configure OAuth credentials externally. See README.</p>
+            </div>
+            <div class="field">
+              <label class="checkbox">
+                <input type="checkbox" id="chkCredentialStrip" disabled checked> Always strip credentials from backups
+              </label>
+              <p class="hint">API keys, OAuth tokens, and secrets are never exported. This cannot be disabled.</p>
+            </div>
+            <button class="btn ghost" id="btnClearStorage" type="button">Clear all local data</button>
+          </section>
+
         </section>
 
         <!-- ============ AI INTELLIGENCE CENTER ============ -->

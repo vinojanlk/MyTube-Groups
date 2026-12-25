@@ -2,8 +2,10 @@
 // Uses core.js for data model / normalization. Works on Chrome MV3 and Firefox.
 
 import './core.js';
+import './backup.js';
 
 const Core = globalThis.MyTubeCore;
+const Backup = globalThis.TubeNexusBackup;
 const STORAGE_KEY = Core.STORAGE_KEY;
 
 function api() {
@@ -58,6 +60,52 @@ async function mutate(fn) {
 async function initStorage() {
   const raw = await localGet(STORAGE_KEY);
   if (!raw[STORAGE_KEY]) await localSet({ [STORAGE_KEY]: Core.emptyData() });
+}
+
+const ALL_STORAGE_KEYS = [
+  Core.STORAGE_KEY,
+  'myTubeWatchedData',
+  'myTubeDeckData',
+  'myTubePlaybackQueue',
+  'myTubeCommunityReadData',
+  'myTubeAlertsData',
+  'myTubeSnapshotData',
+];
+
+function localGetAll() {
+  return new Promise((resolve, reject) => {
+    try {
+      const a = api();
+      const p = a.storage.local.get(null, (res) => {
+        const err = a.runtime && a.runtime.lastError;
+        if (err) reject(new Error(err.message || String(err))); else resolve(res || {});
+      });
+      if (p && typeof p.then === 'function') p.then(resolve, reject);
+    } catch (e) { reject(e); }
+  });
+}
+
+function localSetAll(obj) {
+  return new Promise((resolve, reject) => {
+    try {
+      const a = api();
+      const p = a.storage.local.set(obj, () => {
+        const err = a.runtime && a.runtime.lastError;
+        if (err) reject(new Error(err.message || String(err))); else resolve();
+      });
+      if (p && typeof p.then === 'function') p.then(resolve, reject);
+    } catch (e) { reject(e); }
+  });
+}
+
+async function getAllStorage() {
+  const raw = await localGetAll();
+  return raw;
+}
+
+async function setAllStorage(raw) {
+  await localSetAll(raw);
+  return raw;
 }
 
 const getAllGroups = () => loadData().then((d) => d.groups);
@@ -117,6 +165,18 @@ const importData = (jsonString, mode = 'merge') => mutate((d) => {
   return true;
 });
 
+async function exportAllData() {
+  const raw = await getAllStorage();
+  return Backup.exportJson(raw);
+}
+
+async function importAllData(jsonString, mode = 'merge') {
+  const currentRaw = await getAllStorage();
+  const next = Backup.importJson(jsonString, mode, currentRaw);
+  await setAllStorage(next);
+  return next;
+}
+
 const bulkAddToGroup = (channelIds, groupId) => mutate((d) => {
   let n = 0;
   for (const cid of channelIds || []) if (Core.addChannelToGroup(d, cid, groupId)) n++;
@@ -148,5 +208,8 @@ export {
   getAllPlaylists, addPlaylist, removePlaylist,
   getSettings, updateSettings,
   bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag,
-  exportData, importData
+  exportData, importData,
+  getAllStorage, setAllStorage, ALL_STORAGE_KEYS,
+  localGetAll, localSetAll,
+  exportAllData, importAllData,
 };

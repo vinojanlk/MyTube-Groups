@@ -8,10 +8,14 @@ import {
   setChannelGroups, upsertChannel,
   createTag, renameTag, deleteTag, updateSettings,
   exportData, importData,
-  bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag
+  bulkAddToGroup, bulkRemoveFromGroup, bulkAddTag,
+  getAllStorage, setAllStorage, ALL_STORAGE_KEYS,
+  exportAllData, importAllData,
 } from './storage.js';
 
 import { syncChannels, discoverAndSync, getLastSyncInfo } from './sync.js';
+import './backup.js';
+import './snapshot.js';
 import {
   fetchGeminiModels,
   testGeminiConnection,
@@ -20,6 +24,8 @@ import {
 } from './ai.js';
 
 const Core = globalThis.MyTubeCore;
+const Backup = globalThis.TubeNexusBackup;
+const Snapshot = globalThis.TubeNexusSnapshot;
 
 if (!Core) {
   // core.js is loaded as a classic script before this module; fail loudly if not.
@@ -143,6 +149,30 @@ const els = {
   syncStatusText: $('syncStatusText'),
   syncMode: $('syncMode'),
   btnCancelSync: $('btnCancelSync'),
+
+  // Backup & Data Center
+  btnCreateBackup: $('btnCreateBackup'),
+  btnRefreshBackupStats: $('btnRefreshBackupStats'),
+  backupGroups: $('backupGroups'),
+  backupChannels: $('backupChannels'),
+  backupTags: $('backupTags'),
+  backupWatched: $('backupWatched'),
+  backupDeckColumns: $('backupDeckColumns'),
+  backupQueue: $('backupQueue'),
+  backupCommunity: $('backupCommunity'),
+  backupAlerts: $('backupAlerts'),
+  btnCreateSnapshot: $('btnCreateSnapshot'),
+  chkAutoSnapshot: $('chkAutoSnapshot'),
+  autoFrequency: $('autoFrequency'),
+  autoFreqDisplay: $('autoFreqDisplay'),
+  retentionCount: $('retentionCount'),
+  retentionDisplay: $('retentionDisplay'),
+  snapshotTable: $('snapshotTable'),
+  snapshotBody: $('snapshotBody'),
+  snapshotEmpty: $('snapshotEmpty'),
+  storageTable: $('storageTable'),
+  storageBody: $('storageBody'),
+  btnClearStorage: $('btnClearStorage'),
 
   bulkBar: $('bulkBar'),
   bulkCount: $('bulkCount'),
@@ -387,7 +417,10 @@ function renderAll() {
   renderChannels();
   renderTags();
   renderBackupStats();
+  renderBackupOverview();
   renderFilterOptions();
+  renderSnapshots();
+  storageUsageFlow();
 }
 
 function renderStats() {
@@ -1489,7 +1522,161 @@ async function recordSyncTime() {
   }
 }
 
-/* ------------------------------------------------------------ channel management */
+/* ------------------------------------------------------------ backup & data center */
+
+async function renderBackupOverview() {
+  if (!state.data) return;
+  const groups = state.data.groups;
+  const channels = state.data.channels;
+  const tags = state.data.tags;
+  const watched = state.data.settings && state.data.settings.watchedVideoCount || 0;
+
+  els.statGroups.textContent = Object.keys(groups).length;
+  els.statChannels.textContent = Object.keys(channels).length;
+  els.statTags.textContent = Object.keys(tags).length;
+
+  if (els.backupGroups) els.backupGroups.textContent = Object.keys(groups).length;
+  if (els.backupChannels) els.backupChannels.textContent = Object.keys(channels).length;
+  if (els.backupTags) els.backupTags.textContent = Object.keys(tags).length;
+}
+
+async function refreshBackupStats() {
+  try {
+    const raw = await getAllStorage();
+    const preview = Backup.importPreview(JSON.stringify(Backup.assembleBackup(raw)));
+    els.backupGroups.textContent = preview.counts.groups;
+    els.backupChannels.textContent = preview.counts.channels;
+    els.backupTags.textContent = preview.counts.tags;
+    els.backupWatched.textContent = preview.counts.watched;
+    els.backupDeckColumns.textContent = preview.counts.deckColumns;
+    els.backupQueue.textContent = preview.counts.queue;
+    els.backupCommunity.textContent = preview.counts.community;
+    els.backupAlerts.textContent = preview.counts.alerts;
+  } catch (err) {
+    toast('Backup stats failed: ' + err.message, 'error');
+  }
+}
+
+async function createBackupFlow() {
+  try {
+    const raw = await getAllStorage();
+    const json = Backup.exportJson(raw);
+    const name = 'tubenexus-ai-' + new Date().toISOString().slice(0, 10) + '.json';
+    downloadText(json, name);
+    toast('Backup downloaded');
+  } catch (err) {
+    toast(err.message || 'Backup failed', 'error');
+  }
+}
+
+async function applyAllImportFlow() {
+  if (!state.pendingImport) return;
+  const modeInput = document.querySelector('input[name="importMode"]:checked');
+  const mode = modeInput ? modeInput.value : 'merge';
+  if (mode === 'replace') {
+    const ok = await confirmDialog(
+      'Replace all local data?',
+      'Your current groups, channels, watched history, deck layouts, alerts, and snapshots will be discarded and replaced with the file contents. This cannot be undone.',
+      'Replace everything'
+    );
+    if (!ok) return;
+  }
+  try {
+    await importAllData(state.pendingImport.json, mode);
+    resetImportPanel();
+    state.selection.clear();
+    state.selectedGroupId = null;
+    state.filterGroup = '';
+    state.filterTag = '';
+    await reload();
+    toast(mode === 'replace' ? 'All data replaced' : 'All data merged');
+  } catch (err) {
+    els.importError.hidden = false;
+    els.importError.textContent = err.message || 'Import failed';
+  }
+}
+
+async function createSnapshotFlow() {
+  try {
+    const raw = await getAllStorage();
+    const snap = Snapshot.createSnapshot(raw, Backup, { name: 'manual', auto: false });
+    state.snapshotStore.add(snap);
+    renderSnapshots();
+    toast('Snapshot created');
+  } catch (err) {
+    toast(err.message || 'Snapshot failed', 'error');
+  }
+}
+
+async function renderSnapshots() {
+  if (!els.snapshotBody) return;
+  const store = state.snapshotStore || Snapshot.emptyStore();
+  const snaps = store.list ? store.list() : [];
+  els.snapshotBody.textContent = '';
+  els.snapshotEmpty.hidden = snaps.length > 0;
+  for (const s of snaps) {
+    const tr = document.createElement('tr');
+    const when = new Date(s.createdAt).toLocaleString();
+    tr.innerHTML =
+      '<td>' + esc(s.name) + '</td>' +
+      '<td>' + esc(when) + '</td>' +
+      '<td>' + ((s.sizeBytes / 1024).toFixed(1)) + ' KB</td>' +
+      '<td>' + s.keyCount + '</td>' +
+      '<td>' + (s.auto ? 'Auto' : 'Manual') + '</td>' +
+      '<td>' +
+        '<button type="button" class="icon-btn subtle" data-act="snapshot-restore" data-id="' + esc(s.id) + '" title="Restore">Restore</button>' +
+        '<button type="button" class="icon-btn subtle" data-act="snapshot-delete" data-id="' + esc(s.id) + '" title="Delete">Delete</button>' +
+      '</td>';
+    els.snapshotBody.appendChild(tr);
+  }
+}
+
+async function storageUsageFlow() {
+  try {
+    const raw = await getAllStorage();
+    const rows = [];
+    let total = 0;
+    for (const key of ALL_STORAGE_KEYS) {
+      const v = raw[key];
+      if (v === undefined) continue;
+      const size = new TextEncoder().encode(JSON.stringify(v)).length;
+      total += size;
+      const itemCount = typeof v === 'object' && v !== null ? Object.keys(v).length : 1;
+      rows.push({ key, size, itemCount });
+    }
+    if (els.storageBody) {
+      els.storageBody.textContent = '';
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + esc(r.key) + '</td><td>' + (r.size / 1024).toFixed(1) + ' KB</td><td>' + r.itemCount + '</td>';
+        els.storageBody.appendChild(tr);
+      }
+    }
+    return total;
+  } catch (err) {
+    toast('Storage usage failed: ' + err.message, 'error');
+  }
+}
+
+async function clearStorageFlow() {
+  const ok = await confirmDialog(
+    'Clear all local data?',
+    'This deletes every group, channel, tag, watched video, deck layout, alert, snapshot, and setting stored locally by TubeNexus AI. This cannot be undone.',
+    'Clear everything'
+  );
+  if (!ok) return;
+  try {
+    await localSetAll({});
+    await initStorage();
+    state.data = await loadData();
+    state.snapshotStore = Snapshot.emptyStore();
+    renderAll();
+    renderSnapshots();
+    toast('All local data cleared');
+  } catch (err) {
+    toast(err.message || 'Clear failed', 'error');
+  }
+}
 async function manageChannelFlow(channelId) {
   const channel = state.data.channels[channelId];
   if (!channel) return;
@@ -2576,11 +2763,68 @@ function wireEvents() {
 
   // Backup
   els.btnExport.addEventListener('click', exportFlow);
+  els.btnCreateBackup.addEventListener('click', createBackupFlow);
+  els.btnRefreshBackupStats.addEventListener('click', refreshBackupStats);
   els.importFile.addEventListener('change', () => {
     readImportFile(els.importFile.files && els.importFile.files[0]);
   });
-  els.btnApplyImport.addEventListener('click', applyImportFlow);
+  els.btnApplyImport.addEventListener('click', applyAllImportFlow);
   els.btnCancelImport.addEventListener('click', resetImportPanel);
+  els.btnCreateSnapshot.addEventListener('click', createSnapshotFlow);
+  els.snapshotBody.addEventListener('click', async (event) => {
+    const action = event.target.closest('[data-act="snapshot-restore"],[data-act="snapshot-delete"]');
+    if (!action) return;
+    const id = action.dataset.id;
+    const store = state.snapshotStore || Snapshot.emptyStore();
+    const snap = store.get(id);
+    if (!snap) return;
+    if (action.dataset.act === 'snapshot-delete') {
+      const ok = await confirmDialog('Delete snapshot "' + snap.name + '"?', 'This cannot be undone.', 'Delete');
+      if (!ok) return;
+      store.remove(id);
+      renderSnapshots();
+      toast('Snapshot deleted');
+      return;
+    }
+    const modeInput = document.querySelector('input[name="importMode"]:checked');
+    const mode = modeInput ? modeInput.value : 'replace';
+    const currentRaw = await getAllStorage();
+    try {
+      const next = Snapshot.applySnapshot(snap, mode, currentRaw, Backup);
+      await setAllStorage(next);
+      state.data = await loadData();
+      await reload();
+      renderSnapshots();
+      toast('Snapshot restored (' + mode + ')');
+    } catch (err) {
+      toast(err.message || 'Restore failed', 'error');
+    }
+  });
+  if (els.chkAutoSnapshot) {
+    els.chkAutoSnapshot.addEventListener('change', () => {
+      const s = state.snapshotStore || Snapshot.emptyStore();
+      s.updateSettings({ autoSnapshots: els.chkAutoSnapshot.checked });
+    });
+  }
+  if (els.autoFrequency) {
+    els.autoFrequency.addEventListener('change', () => {
+      const mins = Number(els.autoFrequency.value || 60);
+      if (els.autoFreqDisplay) els.autoFreqDisplay.textContent = String(mins);
+      const s = state.snapshotStore || Snapshot.emptyStore();
+      s.updateSettings({ frequencyMinutes: mins });
+    });
+  }
+  if (els.retentionCount) {
+    els.retentionCount.addEventListener('change', () => {
+      const n = Number(els.retentionCount.value || 10);
+      if (els.retentionDisplay) els.retentionDisplay.textContent = String(n);
+      const s = state.snapshotStore || Snapshot.emptyStore();
+      s.updateSettings({ retentionCount: n });
+      s.applyRetention();
+      renderSnapshots();
+    });
+  }
+  els.btnClearStorage.addEventListener('click', clearStorageFlow);
 
   els.fileDrop.addEventListener('dragover', (event) => {
     event.preventDefault();
@@ -2687,6 +2931,12 @@ function wireEvents() {
 async function boot() {
   await initStorage();
   state.data = await loadData();
+
+  state.snapshotStore = new Snapshot.SnapshotStore();
+  state.snapshotStore.setSave((payload) => localSetAll(payload));
+
+  const rawSnap = await getAllStorage();
+  state.snapshotStore.load(rawSnap);
 
   applyTheme(state.data.settings.darkMode !== false);
 

@@ -32,6 +32,8 @@ const REQUIRED = [
   'build/community.js',
   'build/community.css',
   'build/background.js',
+  'build/backup.js',
+  'build/snapshot.js',
   'build/playback.js',
   'build/alerts.js',
   'icons/icon_16.png',
