@@ -266,13 +266,22 @@ function withTimeout(promise, ms, what) {
 
   async function refreshGuide() {
     const old = document.getElementById(IDS.guide);
+    if (!old) {
+      // Nothing to refresh; mount a fresh guide if a mount exists.
+      const m = findGuideMount();
+      if (m) await renderGuide();
+      return;
+    }
     const data = await store.load();
     const fresh = buildGuideSection(data);
-    if (old && old.parentNode) old.parentNode.replaceChild(fresh, old);
-    else { const m = findGuideMount(); if (m) m.insertBefore(fresh, m.firstChild); }
-    // Keep the registry claim consistent with the live DOM node.
-    if (!registry.claim('guide', fresh)) { /* node already claimed, fine */ }
-    diag('renderGuide: sidebar refreshed', { guide: !!document.getElementById(IDS.guide) });
+    // Update only the tree contents in place; do not replace the section node.
+    // Replacing the node triggers MutationObserver → remount → duplicate sidebar.
+    const oldTree = old.querySelector('.tn-tree');
+    const newTree = fresh.querySelector('.tn-tree');
+    if (oldTree && newTree && oldTree.parentNode) {
+      oldTree.parentNode.replaceChild(newTree, oldTree);
+    }
+    diag('renderGuide: sidebar refreshed in place', { guide: !!document.getElementById(IDS.guide) });
   }
 
   // ================= CHANNEL PAGE ASSIGNMENT =================
