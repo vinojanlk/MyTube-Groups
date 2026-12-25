@@ -41,6 +41,9 @@ const REQUIRED = [
   'icons/icon_48.png',
   'icons/icon_128.png',
   'icons/icon_256.png',
+  'popup/popup.html',
+  'popup/popup.css',
+  'popup/popup.js',
 ];
 
 const FORBIDDEN_TOKENS = ['META-INF/', '.git/', '.zip', 'app.js', 'utf.js', 'ut.js', 'patreon'];
