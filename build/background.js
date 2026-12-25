@@ -191,7 +191,7 @@ async function handleSyncSubscriptions(msg) {
       try {
         const result = await withTimeoutBg(
           e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }),
-          10000,
+          15000,
           'existing-subscriptions-tab discovery'
         );
         if (result && !result.error && result.channels) {
