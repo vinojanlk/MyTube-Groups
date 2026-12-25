@@ -8,7 +8,7 @@
 **Repository:** MyTube-Groups (`fix/mv3-runtime-errors` branch)  
 **Manifest Version:** 3  
 **Supported browsers:** Chrome, Firefox  
-**Current version:** 0.9.0-beta
+**Current version:** 0.9.0 Beta
 
 ---
 
@@ -54,11 +54,11 @@ Build both packages:
 python scripts/pack.py
 ```
 
-This produces `mytube-groups-chrome.zip` (~139 KB, 29 entries) and `mytube-groups-firefox.zip` (~139 KB, 29 entries).
+This produces `tubenexus-ai-chrome.zip` (~139 KB, 29 entries) and `tubenexus-ai-firefox.zip` (~139 KB, 29 entries).
 
 ### Version
 
-Current version: **0.9.0-beta** (pre-release). Not a production release.
+Current version: **0.9.0 Beta** (pre-release). Not a production release.
 
 ---
 
@@ -170,7 +170,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **281 tests, 0 failures.** (includes all prior phases plus Nexus Sync backup/snapshot tests)
+Baseline: **282 tests, 0 failures.** (includes all prior phases plus Nexus Sync backup/snapshot tests)
 
 No Selenium is used. Tests run in Node directly.
 
@@ -187,7 +187,7 @@ No Selenium is used. Tests run in Node directly.
 ## 🚧 Known limitations
 
 - No automatic subscription discovery (manual sync only).
-- No production release yet — current version is 0.9.0-beta.
+- No production release yet — current version is 0.9.0 Beta.
 - Extension IDs and storage keys (`myTubeGroupsData`, `myTubeWatchedData`, etc.) are preserved across renames to protect existing user data.
 - API keys, OAuth tokens, and credentials are stripped from every backup and snapshot.
 
