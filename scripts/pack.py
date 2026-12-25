@@ -11,8 +11,8 @@ Usage:
 Produces:
     dist/chrome/            exploded unpacked Chrome build
     dist/firefox/           exploded unpacked Firefox build
-    release/mytube-groups-chrome.zip
-    release/mytube-groups-firefox.zip
+    release/tubenexus-ai-chrome.zip
+    release/tubenexus-ai-firefox.zip
 
 Each ZIP contains manifest.json at depth 1 plus only allowlisted runtime files.
 """
@@ -222,7 +222,7 @@ def build(browser: str | None = None) -> list[dict]:
     for name in browsers:
         staging = DIST / name
         _build_browser(name, staging)
-        zip_path = RELEASE / f"mytube-groups-{name}.zip"
+        zip_path = RELEASE / f"tubenexus-ai-{name}.zip"
         _zip_dir(staging, zip_path)
         reports.append(_validate_zip(zip_path, name))
 

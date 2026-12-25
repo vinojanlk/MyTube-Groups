@@ -113,9 +113,9 @@ async function handleAutoDiscover() {
   try {
     tab = await e.tabs.create({ url: subUrl, active: false });
     activeAutoDiscoverTabId = tab.id;
-    console.log('[MyTube][diag] handleAutoDiscover: created temp tab id=' + tab.id);
+    console.log('[TubeNexus][diag] handleAutoDiscover: created temp tab id=' + tab.id);
   } catch (err) {
-    console.error('[MyTube][diag] handleAutoDiscover: tab creation failed', err && err.message);
+    console.error('[TubeNexus][diag] handleAutoDiscover: tab creation failed', err && err.message);
     return { error: 'Could not open subscriptions tab: ' + (err && err.message ? err.message : String(err)) };
   }
 
@@ -129,7 +129,7 @@ async function handleAutoDiscover() {
       try {
         updated = await e.tabs.get(tab.id);
       } catch (err) {
-        console.log('[MyTube][diag] handleAutoDiscover: tab gone', tab.id);
+        console.log('[TubeNexus][diag] handleAutoDiscover: tab gone', tab.id);
         break; // tab closed or gone
       }
       if (!updated || updated.status !== 'complete') continue;
@@ -139,14 +139,14 @@ async function handleAutoDiscover() {
         const result = await withTimeoutBg(e.tabs.sendMessage(tab.id, { type: 'mytube-discover-subscriptions' }), 5000, 'temp-tab discovery');
         if (result && !result.error && result.channels) {
           channels = result.channels;
-          console.log('[MyTube][diag] handleAutoDiscover: discovered ' + channels.length + ' channels from tab ' + tab.id);
+          console.log('[TubeNexus][diag] handleAutoDiscover: discovered ' + channels.length + ' channels from tab ' + tab.id);
           break;
         }
         lastError = result && result.error ? result.error : 'no channels returned';
-        console.log('[MyTube][diag] handleAutoDiscover: poll ' + p + ' result=', result);
+        console.log('[TubeNexus][diag] handleAutoDiscover: poll ' + p + ' result=', result);
       } catch (err) {
         lastError = err && err.message ? err.message : String(err);
-        console.log('[MyTube][diag] handleAutoDiscover: poll ' + p + ' sendMessage failed:', lastError);
+        console.log('[TubeNexus][diag] handleAutoDiscover: poll ' + p + ' sendMessage failed:', lastError);
         // Tab may not be ready yet; keep polling.
       }
     }
@@ -154,10 +154,10 @@ async function handleAutoDiscover() {
     // Always close only the tab we created.
     try {
       await e.tabs.remove(tab.id);
-      console.log('[MyTube][diag] handleAutoDiscover: closed temp tab id=' + tab.id);
+      console.log('[TubeNexus][diag] handleAutoDiscover: closed temp tab id=' + tab.id);
       if (activeAutoDiscoverTabId === tab.id) activeAutoDiscoverTabId = null;
     } catch (err) {
-      console.error('[MyTube][diag] handleAutoDiscover: tab close failed', tab.id, err && err.message);
+      console.error('[TubeNexus][diag] handleAutoDiscover: tab close failed', tab.id, err && err.message);
     }
   }
 
@@ -195,12 +195,12 @@ async function handleSyncSubscriptions(msg) {
           'existing-subscriptions-tab discovery'
         );
         if (result && !result.error && result.channels) {
-          console.log('[MyTube][diag] handleSyncSubscriptions: discovered ' +
+          console.log('[TubeNexus][diag] handleSyncSubscriptions: discovered ' +
             result.channels.length + ' channels from existing tab ' + tab.id);
           return { channels: result.channels, mode };
         }
       } catch (err) {
-        console.log('[MyTube][diag] handleSyncSubscriptions: existing tab ' +
+        console.log('[TubeNexus][diag] handleSyncSubscriptions: existing tab ' +
           tab.id + ' failed:', err && err.message);
       }
     }
@@ -212,9 +212,9 @@ async function handleSyncSubscriptions(msg) {
   try {
     tab = await e.tabs.create({ url: subUrl, active: false });
     activeAutoDiscoverTabId = tab.id;
-    console.log('[MyTube][diag] handleSyncSubscriptions: created temp tab id=' + tab.id);
+    console.log('[TubeNexus][diag] handleSyncSubscriptions: created temp tab id=' + tab.id);
   } catch (err) {
-    console.error('[MyTube][diag] handleSyncSubscriptions: tab creation failed', err && err.message);
+    console.error('[TubeNexus][diag] handleSyncSubscriptions: tab creation failed', err && err.message);
     return { error: 'Could not open subscriptions tab: ' + (err && err.message ? err.message : String(err)) };
   }
 
@@ -240,7 +240,7 @@ async function handleSyncSubscriptions(msg) {
         );
         if (result && !result.error && result.channels) {
           channels = result.channels;
-          console.log('[MyTube][diag] handleSyncSubscriptions: discovered ' +
+          console.log('[TubeNexus][diag] handleSyncSubscriptions: discovered ' +
             channels.length + ' channels from temp tab ' + tab.id);
           break;
         }
@@ -252,10 +252,10 @@ async function handleSyncSubscriptions(msg) {
   } finally {
     try {
       await e.tabs.remove(tab.id);
-      console.log('[MyTube][diag] handleSyncSubscriptions: closed temp tab id=' + tab.id);
+      console.log('[TubeNexus][diag] handleSyncSubscriptions: closed temp tab id=' + tab.id);
       if (activeAutoDiscoverTabId === tab.id) activeAutoDiscoverTabId = null;
     } catch (err) {
-      console.error('[MyTube][diag] handleSyncSubscriptions: tab close failed', tab.id, err && err.message);
+      console.error('[TubeNexus][diag] handleSyncSubscriptions: tab close failed', tab.id, err && err.message);
     }
   }
 
@@ -292,7 +292,7 @@ if (e && e.runtime && e.runtime.onMessage) {
       if (activeAutoDiscoverTabId) {
         try {
           e.tabs.remove(activeAutoDiscoverTabId).catch(() => {});
-          console.log('[MyTube][diag] background: aborted temp-tab discovery id=' + activeAutoDiscoverTabId);
+          console.log('[TubeNexus][diag] background: aborted temp-tab discovery id=' + activeAutoDiscoverTabId);
         } catch (err) {}
         activeAutoDiscoverTabId = null;
       }

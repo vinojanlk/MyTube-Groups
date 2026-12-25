@@ -3,7 +3,7 @@
   "name": "TubeNexus AI",
   "short_name": "TubeNexus AI",
   "description": "Organize YouTube subscriptions locally with no login, no server, and no paywall",
-  "version": "1.0.0",
+  "version": "0.9.0-beta",
   "permissions": [
     "storage",
     "alarms",

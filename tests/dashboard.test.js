@@ -167,8 +167,8 @@ test('importPreview rejects malformed JSON', () => {
 });
 
 test('importPreview rejects non-backup payloads', () => {
-  assert.throws(() => Core.importPreview('[]'), /Not a MyTube Groups backup/);
-  assert.throws(() => Core.importPreview('null'), /Not a MyTube Groups backup/);
+  assert.throws(() => Core.importPreview('[]'), /Not a TubeNexus AI backup/);
+  assert.throws(() => Core.importPreview('null'), /Not a TubeNexus AI backup/);
 });
 
 test('importPreview normalises a backup with dangling parents', () => {

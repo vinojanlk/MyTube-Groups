@@ -4,7 +4,7 @@
  * Compact column headers, large readable thumbnails, subtle borders,
  * smooth drag-and-drop interactions, native dark/light compatibility.
  */
-.mtg-deck {
+.tn-deck {
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -16,11 +16,11 @@
   color: #e8e8e8;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
-html[dark] .mtg-deck, body[dark] .mtg-deck { background: #1a1a1a; color: #e8e8e8; }
-html:not([dark]) .mtg-deck, body:not([dark]) .mtg-deck { background: #f4f4f4; color: #1a1a1a; }
+html[dark] .tn-deck, body[dark] .tn-deck { background: #1a1a1a; color: #e8e8e8; }
+html:not([dark]) .tn-deck, body:not([dark]) .tn-deck { background: #f4f4f4; color: #1a1a1a; }
 
 /* Header bar */
-.mtg-deck-header {
+.tn-deck-header {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -29,18 +29,18 @@ html:not([dark]) .mtg-deck, body:not([dark]) .mtg-deck { background: #f4f4f4; co
   background: #252525;
   flex-shrink: 0;
 }
-html:not([dark]) .mtg-deck-header { border-color: #ccc; background: #e8e8e8; color: #1a1a1a; }
+html:not([dark]) .tn-deck-header { border-color: #ccc; background: #e8e8e8; color: #1a1a1a; }
 
-.mtg-deck-title {
+.tn-deck-title {
   flex: 1;
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.2px;
 }
-.mtg-deck-title.violet { color: #a78bfa; }
-html:not([dark]) .mtg-deck-title.violet { color: #6b21a8; }
+.tn-deck-title.violet { color: #a78bfa; }
+html:not([dark]) .tn-deck-title.violet { color: #6b21a8; }
 
-.mtg-deck-btn {
+.tn-deck-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -54,16 +54,16 @@ html:not([dark]) .mtg-deck-title.violet { color: #6b21a8; }
   cursor: pointer;
   white-space: nowrap;
 }
-html:not([dark]) .mtg-deck-btn { border-color: #bbb; background: #fff; color: #1a1a1a; }
-.mtg-deck-btn:hover { border-color: #7c4dff; color: #a78bfa; }
-html:not([dark]) .mtg-deck-btn:hover { border-color: #6b21a8; color: #6b21a8; }
-.mtg-deck-btn.primary { background: #7c4dff; color: #fff; border-color: #7c4dff; }
-.mtg-deck-btn.primary:hover { background: #6a3df0; }
-.mtg-deck-btn.danger { background: transparent; color: #ef4444; border-color: #ef4444; }
-.mtg-deck-btn.danger:hover { background: #ef4444; color: #fff; }
+html:not([dark]) .tn-deck-btn { border-color: #bbb; background: #fff; color: #1a1a1a; }
+.tn-deck-btn:hover { border-color: #7c4dff; color: #a78bfa; }
+html:not([dark]) .tn-deck-btn:hover { border-color: #6b21a8; color: #6b21a8; }
+.tn-deck-btn.primary { background: #7c4dff; color: #fff; border-color: #7c4dff; }
+.tn-deck-btn.primary:hover { background: #6a3df0; }
+.tn-deck-btn.danger { background: transparent; color: #ef4444; border-color: #ef4444; }
+.tn-deck-btn.danger:hover { background: #ef4444; color: #fff; }
 
 /* Columns container */
-.mtg-deck-columns {
+.tn-deck-columns {
   display: flex;
   flex-direction: row;
   overflow-x: auto;
@@ -73,12 +73,12 @@ html:not([dark]) .mtg-deck-btn:hover { border-color: #6b21a8; color: #6b21a8; }
   flex: 1;
   scrollbar-width: thin;
 }
-.mtg-deck-columns::-webkit-scrollbar { height: 8px; }
-.mtg-deck-columns::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
-html:not([dark]) .mtg-deck-columns::-webkit-scrollbar-thumb { background: #bbb; }
+.tn-deck-columns::-webkit-scrollbar { height: 8px; }
+.tn-deck-columns::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+html:not([dark]) .tn-deck-columns::-webkit-scrollbar-thumb { background: #bbb; }
 
 /* Column */
-.mtg-column {
+.tn-column {
   display: flex;
   flex-direction: column;
   min-width: 240px;
@@ -91,11 +91,11 @@ html:not([dark]) .mtg-deck-columns::-webkit-scrollbar-thumb { background: #bbb; 
   flex-shrink: 0;
   scrollbar-width: thin;
 }
-html:not([dark]) .mtg-column { background: #fff; border-color: #ccc; color: #1a1a1a; }
-.mtg-column.collapsed { max-width: 60px; }
-.mtg-column.dragging { opacity: 0.5; border-color: #a78bfa; }
+html:not([dark]) .tn-column { background: #fff; border-color: #ccc; color: #1a1a1a; }
+.tn-column.collapsed { max-width: 60px; }
+.tn-column.dragging { opacity: 0.5; border-color: #a78bfa; }
 
-.mtg-column-header {
+.tn-column-header {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -105,13 +105,13 @@ html:not([dark]) .mtg-column { background: #fff; border-color: #ccc; color: #1a1
   cursor: default;
   user-select: none;
 }
-html:not([dark]) .mtg-column-header { border-color: #ccc; background: #f2f2f2; color: #1a1a1a; }
+html:not([dark]) .tn-column-header { border-color: #ccc; background: #f2f2f2; color: #1a1a1a; }
 
-.mtg-column-icon {
+.tn-column-icon {
   width: 20px; height: 20px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
-.mtg-column-title {
+.tn-column-title {
   flex: 1;
   font-size: 13px;
   font-weight: 600;
@@ -119,35 +119,35 @@ html:not([dark]) .mtg-column-header { border-color: #ccc; background: #f2f2f2; c
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mtg-column-meta {
+.tn-column-meta {
   font-size: 11px;
   color: #9ca3af;
   margin-left: auto;
   white-space: nowrap;
 }
-html:not([dark]) .mtg-column-meta { color: #666; }
+html:not([dark]) .tn-column-meta { color: #666; }
 
-.mtg-column-actions {
+.tn-column-actions {
   display: flex;
   gap: 4px;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-.mtg-column-header:hover .mtg-column-actions { opacity: 1; }
+.tn-column-header:hover .tn-column-actions { opacity: 1; }
 
-.mtg-column-action {
+.tn-column-action {
   width: 26px; height: 26px;
   border: none; border-radius: 5px;
   background: transparent; color: #9ca3af;
   cursor: pointer; display: grid; place-items: center;
   font-size: 13px;
 }
-html:not([dark]) .mtg-column-action { color: #666; }
-.mtg-column-action:hover { background: #333; color: #a78bfa; }
-html:not([dark]) .mtg-column-action:hover { background: #e5e5e5; color: #6b21a8; }
+html:not([dark]) .tn-column-action { color: #666; }
+.tn-column-action:hover { background: #333; color: #a78bfa; }
+html:not([dark]) .tn-column-action:hover { background: #e5e5e5; color: #6b21a8; }
 
 /* Column body */
-.mtg-column-body {
+.tn-column-body {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
@@ -157,7 +157,7 @@ html:not([dark]) .mtg-column-action:hover { background: #e5e5e5; color: #6b21a8;
 }
 
 /* Video card */
-.mtg-video-card {
+.tn-video-card {
   display: flex;
   gap: 10px;
   padding: 6px;
@@ -167,123 +167,123 @@ html:not([dark]) .mtg-column-action:hover { background: #e5e5e5; color: #6b21a8;
   position: relative;
   overflow: hidden;
 }
-.mtg-video-card:hover { background: rgba(255,255,255,0.05); }
-html:not([dark]) .mtg-video-card:hover { background: rgba(0,0,0,0.04); }
+.tn-video-card:hover { background: rgba(255,255,255,0.05); }
+html:not([dark]) .tn-video-card:hover { background: rgba(0,0,0,0.04); }
 
-.mtg-video-thumb {
+.tn-video-thumb {
   width: 120px; height: 90px;
   flex-shrink: 0;
   border-radius: 6px;
   background: #333;
   overflow: hidden;
 }
-html:not([dark]) .mtg-video-thumb { background: #e5e5e5; }
-.mtg-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html:not([dark]) .tn-video-thumb { background: #e5e5e5; }
+.tn-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.mtg-video-duration {
+.tn-video-duration {
   position: absolute; bottom: 4px; right: 4px;
   font-size: 10px; font-weight: 700; color: #fff; background: rgba(0,0,0,0.7);
   padding: 1px 4px; border-radius: 3px;
 }
 
-.mtg-video-info {
+.tn-video-info {
   flex: 1;
   min-width: 0;
 }
-.mtg-video-title {
+.tn-video-title {
   font-size: 13px; font-weight: 600; line-height: 1.3;
   margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-html:not([dark]) .mtg-video-title { color: #1a1a1a; }
-.mtg-video-channel {
+html:not([dark]) .tn-video-title { color: #1a1a1a; }
+.tn-video-channel {
   font-size: 11px; color: #9ca3af; margin-bottom: 4px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-html:not([dark]) .mtg-video-channel { color: #666; }
-.mtg-video-meta {
+html:not([dark]) .tn-video-channel { color: #666; }
+.tn-video-meta {
   font-size: 10px; color: #6b7280; display: flex; gap: 8px;
 }
-html:not([dark]) .mtg-video-meta { color: #666; }
+html:not([dark]) .tn-video-meta { color: #666; }
 
 /* Watched badge */
-.mtg-video-watched {
+.tn-video-watched {
   position: absolute; top: 6px; left: 6px;
   font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 10px;
   background: rgba(124, 77, 255, 0.15); color: #a78bfa; border: 1px solid rgba(124, 77, 255, 0.35);
 }
-html:not([dark]) .mtg-video-watched { color: #6b21a8; background: rgba(107, 33, 168, 0.15); border-color: rgba(107, 33, 168, 0.35); }
+html:not([dark]) .tn-video-watched { color: #6b21a8; background: rgba(107, 33, 168, 0.15); border-color: rgba(107, 33, 168, 0.35); }
 
 /* Column footer / controls */
-.mtg-column-footer {
+.tn-column-footer {
   padding: 6px 10px;
   border-top: 1px solid #333;
   background: #2a2a2a;
   font-size: 11px; color: #9ca3af;
   display: flex; justify-content: space-between; align-items: center;
 }
-html:not([dark]) .mtg-column-footer { border-color: #ccc; background: #f2f2f2; color: #666; }
+html:not([dark]) .tn-column-footer { border-color: #ccc; background: #f2f2f2; color: #666; }
 
 /* Empty state */
-.mtg-deck-empty {
+.tn-deck-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   flex: 1; padding: 40px 20px; text-align: center; color: #9ca3af;
 }
-html:not([dark]) .mtg-deck-empty { color: #666; }
-.mtg-deck-empty-title { font-weight: 600; margin-bottom: 6px; font-size: 15px; }
-.mtg-deck-empty-body { font-size: 13px; max-width: 300px; line-height: 1.5; }
+html:not([dark]) .tn-deck-empty { color: #666; }
+.tn-deck-empty-title { font-weight: 600; margin-bottom: 6px; font-size: 15px; }
+.tn-deck-empty-body { font-size: 13px; max-width: 300px; line-height: 1.5; }
 
 /* Drag handle */
-.mtg-drag-handle {
+.tn-drag-handle {
   width: 16px; height: 16px; flex-shrink: 0;
   cursor: grab; opacity: 0.4; display: inline-flex; align-items: center; justify-content: center;
 }
-.mtg-drag-handle:active { cursor: grabbing; }
-.mtg-drag-handle svg { width: 10px; height: 10px; stroke: currentColor; }
+.tn-drag-handle:active { cursor: grabbing; }
+.tn-drag-handle svg { width: 10px; height: 10px; stroke: currentColor; }
 
 /* Modal / overlay */
-.mtg-deck-overlay {
+.tn-deck-overlay {
   position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
   background: rgba(0,0,0,0.5); z-index: 2147483646; display: none;
 }
-html:not([dark]) .mtg-deck-overlay { background: rgba(0,0,0,0.3); }
+html:not([dark]) .tn-deck-overlay { background: rgba(0,0,0,0.3); }
 
-.mtg-deck-dialog {
+.tn-deck-dialog {
   position: fixed; top: 15vh; left: 50%; transform: translateX(-50%);
   width: min(520px, 90vw); max-height: 70vh;
   background: #252525; border: 1px solid #444; border-radius: 10px;
   padding: 20px; z-index: 2147483648; display: none;
   overflow-y: auto;
 }
-html:not([dark]) .mtg-deck-dialog { background: #fff; border-color: #ccc; color: #1a1a1a; }
+html:not([dark]) .tn-deck-dialog { background: #fff; border-color: #ccc; color: #1a1a1a; }
 
-.mtg-deck-dialog h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
-.mtg-deck-dialog label { display: block; font-size: 12px; font-weight: 500; margin: 10px 0 4px; color: #9ca3af; }
-html:not([dark]) .mtg-deck-dialog label { color: #555; }
-.mtg-deck-dialog input, .mtg-deck-dialog select {
+.tn-deck-dialog h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+.tn-deck-dialog label { display: block; font-size: 12px; font-weight: 500; margin: 10px 0 4px; color: #9ca3af; }
+html:not([dark]) .tn-deck-dialog label { color: #555; }
+.tn-deck-dialog input, .tn-deck-dialog select {
   width: 100%; padding: 6px 10px; border: 1px solid #444; border-radius: 6px;
   background: #1a1a1a; color: #e8e8e8; font-size: 13px;
 }
-html:not([dark]) .mtg-deck-dialog input, html:not([dark]) .mtg-deck-dialog select { border-color: #bbb; background: #fff; color: #1a1a1a; }
+html:not([dark]) .tn-deck-dialog input, html:not([dark]) .tn-deck-dialog select { border-color: #bbb; background: #fff; color: #1a1a1a; }
 
-.mtg-deck-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.tn-deck-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 /* Fullscreen */
-.mtg-deck.fullscreen { left: 0; top: 0; width: 100vw; height: 100vh; }
+.tn-deck.fullscreen { left: 0; top: 0; width: 100vw; height: 100vh; }
 
 /* Utilities */
-.mtg-deck-hidden { display: none !important; }
-.mtg-deck-focus { outline: 2px solid #a78bfa; outline-offset: 2px; }
+.tn-deck-hidden { display: none !important; }
+.tn-deck-focus { outline: 2px solid #a78bfa; outline-offset: 2px; }
 
 /* Spinner */
-.mtg-deck-spinner {
+.tn-deck-spinner {
   width: 16px; height: 16px; border: 2px solid #333; border-top-color: #a78bfa;
-  border-radius: 50%; animation: mtgDeckSpin 0.8s linear infinite;
+  border-radius: 50%; animation: tnDeckSpin 0.8s linear infinite;
 }
-@keyframes mtgDeckSpin { to { transform: rotate(360deg); } }
+@keyframes tnDeckSpin { to { transform: rotate(360deg); } }
 
 /* Column resize handle */
-.mtg-column-resize {
+.tn-column-resize {
   position: absolute; top: 0; right: 0; width: 4px; height: 100%;
   cursor: col-resize; z-index: 1; opacity: 0; transition: opacity 0.15s;
 }
-.mtg-column-header:hover .mtg-column-resize { opacity: 1; }
+.tn-column-header:hover .tn-column-resize { opacity: 1; }

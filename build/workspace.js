@@ -54,126 +54,126 @@
     if (styleInjected) return;
     styleInjected = true;
     const css = `
-      .mtg-workspace { position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column; font-family: Roboto, Arial, sans-serif; }
-      .mtg-workspace .mtg-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(2px); }
-      .mtg-workspace .mtg-shell { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; background: #f9f9f9; color: #222; }
-      html[dark] .mtg-workspace .mtg-shell, body[dark] .mtg-workspace .mtg-shell { background: #212121; color: #f1f1f1; }
-      .mtg-workspace .mtg-bar { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #ddd; background: #f1f1f1; z-index: 2; }
-      html[dark] .mtg-workspace .mtg-bar, body[dark] .mtg-workspace .mtg-bar { background: #2a2a2a; border-color: #3f3f3f; }
-      .mtg-workspace .mtg-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; letter-spacing: 0.2px; }
-      .mtg-workspace .mtg-brand .ico { width: 20px; height: 20px; }
-      .mtg-workspace .mtg-title { flex: 1; font-size: 16px; font-weight: 500; }
-      .mtg-workspace .mtg-spacer { flex: 1; }
-      .mtg-workspace .mtg-btn-close { width: 32px; height: 32px; border: none; border-radius: 50%; background: #e0e0e0; color: #222; cursor: pointer; display: grid; place-items: center; }
-      html[dark] .mtg-workspace .mtg-btn-close, body[dark] .mtg-workspace .mtg-btn-close { background: #3a3a3a; color: #f1f1f1; }
-      .mtg-workspace .mtg-btn-close:hover { background: #d0d0d0; }
-      html[dark] .mtg-workspace .mtg-btn-close:hover { background: #4a4a4a; }
-      .mtg-workspace .mtg-tabs { display: flex; border-bottom: 1px solid #e0e0e0; background: #f9f9f9; z-index: 1; }
-      html[dark] .mtg-workspace .mtg-tabs { background: #212121; border-color: #3f3f3f; }
-      .mtg-workspace .mtg-tab { display: flex; align-items: center; gap: 6px; padding: 10px 16px; border: none; background: none; color: #606060; cursor: pointer; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; }
-      html[dark] .mtg-workspace .mtg-tab { color: #aaaaaa; }
-      .mtg-workspace .mtg-tab:hover { background: #f2f2f2; color: #222; }
-      html[dark] .mtg-workspace .mtg-tab:hover { background: #2a2a2a; color: #f1f1f1; }
-      .mtg-workspace .mtg-tab.active { color: #065fd4; border-bottom-color: #065fd4; }
-      html[dark] .mtg-workspace .mtg-tab.active { color: #3ea6ff; }
-      .mtg-workspace .mtg-tab .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-      .mtg-workspace .mtg-body { flex: 1; overflow: auto; padding: 16px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-width: 0; }
-      .mtg-workspace .mtg-tabpanel { display: none; min-width: 0; }
-      .mtg-workspace .mtg-tabpanel.active { display: contents; }
-      .mtg-workspace .mtg-panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; height: fit-content; }
-      html[dark] .mtg-workspace .mtg-panel { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
-      .mtg-workspace .mtg-panel h2 { font-size: 14px; margin: 0 0 12px; color: #222; border-bottom: 1px solid #e0e0e0; padding-bottom: 8px; }
-      html[dark] .mtg-workspace .mtg-panel h2 { color: #f1f1f1; border-color: #3f3f3f; }
-      .mtg-workspace .mtg-section-title { font-size: 13px; font-weight: 600; color: #606060; margin: 16px 0 8px; }
-      html[dark] .mtg-workspace .mtg-section-title { color: #aaaaaa; }
+      .tn-workspace { position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column; font-family: Roboto, Arial, sans-serif; }
+      .tn-workspace .tn-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(2px); }
+      .tn-workspace .tn-shell { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; background: #f9f9f9; color: #222; }
+      html[dark] .tn-workspace .tn-shell, body[dark] .tn-workspace .tn-shell { background: #212121; color: #f1f1f1; }
+      .tn-workspace .tn-bar { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #ddd; background: #f1f1f1; z-index: 2; }
+      html[dark] .tn-workspace .tn-bar, body[dark] .tn-workspace .tn-bar { background: #2a2a2a; border-color: #3f3f3f; }
+      .tn-workspace .tn-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; letter-spacing: 0.2px; }
+      .tn-workspace .tn-brand .ico { width: 20px; height: 20px; }
+      .tn-workspace .tn-title { flex: 1; font-size: 16px; font-weight: 500; }
+      .tn-workspace .tn-spacer { flex: 1; }
+      .tn-workspace .tn-btn-close { width: 32px; height: 32px; border: none; border-radius: 50%; background: #e0e0e0; color: #222; cursor: pointer; display: grid; place-items: center; }
+      html[dark] .tn-workspace .tn-btn-close, body[dark] .tn-workspace .tn-btn-close { background: #3a3a3a; color: #f1f1f1; }
+      .tn-workspace .tn-btn-close:hover { background: #d0d0d0; }
+      html[dark] .tn-workspace .tn-btn-close:hover { background: #4a4a4a; }
+      .tn-workspace .tn-tabs { display: flex; border-bottom: 1px solid #e0e0e0; background: #f9f9f9; z-index: 1; }
+      html[dark] .tn-workspace .tn-tabs { background: #212121; border-color: #3f3f3f; }
+      .tn-workspace .tn-tab { display: flex; align-items: center; gap: 6px; padding: 10px 16px; border: none; background: none; color: #606060; cursor: pointer; font-size: 13px; font-weight: 500; border-bottom: 2px solid transparent; white-space: nowrap; }
+      html[dark] .tn-workspace .tn-tab { color: #aaaaaa; }
+      .tn-workspace .tn-tab:hover { background: #f2f2f2; color: #222; }
+      html[dark] .tn-workspace .tn-tab:hover { background: #2a2a2a; color: #f1f1f1; }
+      .tn-workspace .tn-tab.active { color: #065fd4; border-bottom-color: #065fd4; }
+      html[dark] .tn-workspace .tn-tab.active { color: #3ea6ff; }
+      .tn-workspace .tn-tab .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+      .tn-workspace .tn-body { flex: 1; overflow: auto; padding: 16px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; min-width: 0; }
+      .tn-workspace .tn-tabpanel { display: none; min-width: 0; }
+      .tn-workspace .tn-tabpanel.active { display: contents; }
+      .tn-workspace .tn-panel { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; height: fit-content; }
+      html[dark] .tn-workspace .tn-panel { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
+      .tn-workspace .tn-panel h2 { font-size: 14px; margin: 0 0 12px; color: #222; border-bottom: 1px solid #e0e0e0; padding-bottom: 8px; }
+      html[dark] .tn-workspace .tn-panel h2 { color: #f1f1f1; border-color: #3f3f3f; }
+      .tn-workspace .tn-section-title { font-size: 13px; font-weight: 600; color: #606060; margin: 16px 0 8px; }
+      html[dark] .tn-workspace .tn-section-title { color: #aaaaaa; }
 
       /* table */
-      .mtg-workspace .mtg-table { width: 100%; border-collapse: collapse; }
-      .mtg-workspace .mtg-table th { text-align: left; font-size: 11px; text-transform: uppercase; color: #606060; padding: 8px 10px; border-bottom: 1px solid #e0e0e0; white-space: nowrap; }
-      html[dark] .mtg-workspace .mtg-table th { color: #aaaaaa; border-color: #3f3f3f; }
-      .mtg-workspace .mtg-table td { padding: 10px; border-bottom: 1px solid #e5e5e5; vertical-align: middle; font-size: 13px; }
-      html[dark] .mtg-workspace .mtg-table td { border-color: #3f3f3f; }
-      .mtg-workspace .mtg-table tr:hover { background: #f2f2f2; }
-      html[dark] .mtg-workspace .mtg-table tr:hover { background: #2a2a2a; }
-      .mtg-workspace .mtg-cell-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #e5e5e5; flex: 0 0 auto; }
-      html[dark] .mtg-workspace .mtg-cell-avatar { background: #3f3f3f; }
-      .mtg-workspace .mtg-cell-name { font-weight: 500; color: #222; }
-      html[dark] .mtg-workspace .mtg-cell-name { color: #f1f1f1; }
-      .mtg-workspace .mtg-cell-sub { font-size: 11px; color: #606060; }
-      html[dark] .mtg-workspace .mtg-cell-sub { color: #aaaaaa; }
+      .tn-workspace .tn-table { width: 100%; border-collapse: collapse; }
+      .tn-workspace .tn-table th { text-align: left; font-size: 11px; text-transform: uppercase; color: #606060; padding: 8px 10px; border-bottom: 1px solid #e0e0e0; white-space: nowrap; }
+      html[dark] .tn-workspace .tn-table th { color: #aaaaaa; border-color: #3f3f3f; }
+      .tn-workspace .tn-table td { padding: 10px; border-bottom: 1px solid #e5e5e5; vertical-align: middle; font-size: 13px; }
+      html[dark] .tn-workspace .tn-table td { border-color: #3f3f3f; }
+      .tn-workspace .tn-table tr:hover { background: #f2f2f2; }
+      html[dark] .tn-workspace .tn-table tr:hover { background: #2a2a2a; }
+      .tn-workspace .tn-cell-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #e5e5e5; flex: 0 0 auto; }
+      html[dark] .tn-workspace .tn-cell-avatar { background: #3f3f3f; }
+      .tn-workspace .tn-cell-name { font-weight: 500; color: #222; }
+      html[dark] .tn-workspace .tn-cell-name { color: #f1f1f1; }
+      .tn-workspace .tn-cell-sub { font-size: 11px; color: #606060; }
+      html[dark] .tn-workspace .tn-cell-sub { color: #aaaaaa; }
 
-      .mtg-workspace .mtg-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 500; background: #f2f2f2; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
-      html[dark] .mtg-workspace .mtg-chip { background: #2b2b2b; color: #f1f1f1; }
-      .mtg-workspace .mtg-chip-group { background: #e8f0fe; color: #1a73e8; }
-      html[dark] .mtg-workspace .mtg-chip-group { background: #1a3a5c; color: #9bb8f4; }
+      .tn-workspace .tn-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 500; background: #f2f2f2; color: #222; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+      html[dark] .tn-workspace .tn-chip { background: #2b2b2b; color: #f1f1f1; }
+      .tn-workspace .tn-chip-group { background: #e8f0fe; color: #1a73e8; }
+      html[dark] .tn-workspace .tn-chip-group { background: #1a3a5c; color: #9bb8f4; }
 
-      .mtg-workspace .mtg-cell-actions { width: 110px; }
-      .mtg-workspace .mtg-icon-btn { width: 28px; height: 28px; border: none; border-radius: 6px; background: #f2f2f2; color: #555; cursor: pointer; display: grid; place-items: center; }
-      html[dark] .mtg-workspace .mtg-icon-btn { background: #303030; color: #aaa; }
-      .mtg-workspace .mtg-icon-btn:hover { background: #e0e0e0; color: #222; }
-      html[dark] .mtg-workspace .mtg-icon-btn:hover { background: #404040; color: #fff; }
+      .tn-workspace .tn-cell-actions { width: 110px; }
+      .tn-workspace .tn-icon-btn { width: 28px; height: 28px; border: none; border-radius: 6px; background: #f2f2f2; color: #555; cursor: pointer; display: grid; place-items: center; }
+      html[dark] .tn-workspace .tn-icon-btn { background: #303030; color: #aaa; }
+      .tn-workspace .tn-icon-btn:hover { background: #e0e0e0; color: #222; }
+      html[dark] .tn-workspace .tn-icon-btn:hover { background: #404040; color: #fff; }
 
-      .mtg-workspace .mtg-cell-status { font-size: 12px; color: #606060; }
-      html[dark] .mtg-workspace .mtg-cell-status { color: #aaa; }
+      .tn-workspace .tn-cell-status { font-size: 12px; color: #606060; }
+      html[dark] .tn-workspace .tn-cell-status { color: #aaa; }
 
       /* toolbar */
-      .mtg-workspace .mtg-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-      .mtg-workspace .mtg-search-wrap { position: relative; flex: 1; min-width: 200px; }
-      .mtg-workspace .mtg-search { width: 100%; padding: 7px 10px 7px 32px; border: 1px solid #ccc; border-radius: 20px; font-size: 13px; background: #fff; }
-      html[dark] .mtg-workspace .mtg-search { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
-      .mtg-workspace .mtg-search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #999; width: 16px; height: 16px; pointer-events: none; }
-      .mtg-workspace .mtg-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
-      html[dark] .mtg-workspace .mtg-btn { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
-      .mtg-workspace .mtg-btn:hover { background: #f2f2f2; }
-      html[dark] .mtg-workspace .mtg-btn:hover { background: #2a2a2a; }
-      .mtg-workspace .mtg-btn.primary { background: #065fd4; color: #fff; border-color: #065fd4; }
-      .mtg-workspace .mtg-btn.primary:hover { background: #0550b5; }
-      .mtg-workspace .mtg-btn.small { padding: 5px 10px; font-size: 12px; }
-      .mtg-workspace .mtg-btn.danger { color: #d93025; border-color: #d93025; }
-      .mtg-workspace .mtg-btn.danger:hover { background: #fdecec; }
-      html[dark] .mtg-workspace .mtg-btn.danger:hover { background: #3a1a1a; }
-      .mtg-workspace .mtg-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+      .tn-workspace .tn-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+      .tn-workspace .tn-search-wrap { position: relative; flex: 1; min-width: 200px; }
+      .tn-workspace .tn-search { width: 100%; padding: 7px 10px 7px 32px; border: 1px solid #ccc; border-radius: 20px; font-size: 13px; background: #fff; }
+      html[dark] .tn-workspace .tn-search { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
+      .tn-workspace .tn-search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #999; width: 16px; height: 16px; pointer-events: none; }
+      .tn-workspace .tn-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+      html[dark] .tn-workspace .tn-btn { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
+      .tn-workspace .tn-btn:hover { background: #f2f2f2; }
+      html[dark] .tn-workspace .tn-btn:hover { background: #2a2a2a; }
+      .tn-workspace .tn-btn.primary { background: #065fd4; color: #fff; border-color: #065fd4; }
+      .tn-workspace .tn-btn.primary:hover { background: #0550b5; }
+      .tn-workspace .tn-btn.small { padding: 5px 10px; font-size: 12px; }
+      .tn-workspace .tn-btn.danger { color: #d93025; border-color: #d93025; }
+      .tn-workspace .tn-btn.danger:hover { background: #fdecec; }
+      html[dark] .tn-workspace .tn-btn.danger:hover { background: #3a1a1a; }
+      .tn-workspace .tn-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 
-      .mtg-workspace .mtg-bulkbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #e8f0fe; border: 1px solid #bbdefb; border-radius: 6px; margin-bottom: 12px; font-size: 13px; display: none; }
-      html[dark] .mtg-workspace .mtg-bulkbar { background: #1a3a5c; border-color: #3d5afe; color: #e3f2fd; }
+      .tn-workspace .tn-bulkbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #e8f0fe; border: 1px solid #bbdefb; border-radius: 6px; margin-bottom: 12px; font-size: 13px; display: none; }
+      html[dark] .tn-workspace .tn-bulkbar { background: #1a3a5c; border-color: #3d5afe; color: #e3f2fd; }
 
-      .mtg-workspace .mtg-empty { padding: 40px 20px; text-align: center; color: #606060; }
-      html[dark] .mtg-workspace .mtg-empty { color: #aaaaaa; }
-      .mtg-workspace .mtg-empty-title { font-weight: 600; margin-bottom: 4px; }
-      .mtg-workspace .mtg-empty-body { font-size: 13px; }
+      .tn-workspace .tn-empty { padding: 40px 20px; text-align: center; color: #606060; }
+      html[dark] .tn-workspace .tn-empty { color: #aaaaaa; }
+      .tn-workspace .tn-empty-title { font-weight: 600; margin-bottom: 4px; }
+      .tn-workspace .tn-empty-body { font-size: 13px; }
 
-      .mtg-workspace .mtg-syncbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 6px; background: #f9f9f9; margin-bottom: 12px; font-size: 13px; }
-      html[dark] .mtg-workspace .mtg-syncbar { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
-      .mtg-workspace .mtg-syncbar.syncing .mtg-dot { animation: spin 1s linear infinite; }
+      .tn-workspace .tn-syncbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 6px; background: #f9f9f9; margin-bottom: 12px; font-size: 13px; }
+      html[dark] .tn-workspace .tn-syncbar { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
+      .tn-workspace .tn-syncbar.syncing .tn-dot { animation: spin 1s linear infinite; }
       @keyframes spin { to { transform: rotate(360deg); } }
-      .mtg-workspace .mtg-dot { width: 8px; height: 8px; border-radius: 50%; background: #065fd4; display: inline-block; }
-      html[dark] .mtg-workspace .mtg-dot { background: #3ea6ff; }
+      .tn-workspace .tn-dot { width: 8px; height: 8px; border-radius: 50%; background: #065fd4; display: inline-block; }
+      html[dark] .tn-workspace .tn-dot { background: #3ea6ff; }
 
       /* dialog */
-      .mtg-workspace .mtg-dialog { position: fixed; inset: 0; z-index: 2147483648; display: flex; align-items: center; justify-content: center; padding: 24px; }
-      .mtg-workspace .mtg-dialog-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
-      .mtg-workspace .mtg-dialog-panel { position: relative; z-index: 1; background: #fff; border: 1px solid #ccc; border-radius: 8px; width: min(520px, 92vw); max-height: 85vh; overflow: auto; padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
-      html[dark] .mtg-workspace .mtg-dialog-panel { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
-      .mtg-workspace .mtg-dialog-head { margin-bottom: 12px; }
-      .mtg-workspace .mtg-dialog-title { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
-      .mtg-workspace .mtg-dialog-desc { font-size: 13px; color: #606060; margin: 0; }
-      html[dark] .mtg-workspace .mtg-dialog-desc { color: #aaa; }
-      .mtg-workspace .mtg-dialog-field { margin-bottom: 12px; }
-      .mtg-workspace .mtg-dialog-field label { display: block; font-size: 12px; color: #606060; margin-bottom: 4px; font-weight: 500; }
-      html[dark] .mtg-workspace .mtg-dialog-field label { color: #aaa; }
-      .mtg-workspace .mtg-dialog-input { width: 100%; padding: 7px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: #fff; }
-      html[dark] .mtg-workspace .mtg-dialog-input { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
-      .mtg-workspace .mtg-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e0e0e0; }
-      html[dark] .mtg-workspace .mtg-dialog-foot { border-color: #3f3f3f; }
-      .mtg-workspace .mtg-dialog-error { color: #d93025; font-size: 12px; margin-top: 8px; display: none; }
+      .tn-workspace .tn-dialog { position: fixed; inset: 0; z-index: 2147483648; display: flex; align-items: center; justify-content: center; padding: 24px; }
+      .tn-workspace .tn-dialog-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.5); }
+      .tn-workspace .tn-dialog-panel { position: relative; z-index: 1; background: #fff; border: 1px solid #ccc; border-radius: 8px; width: min(520px, 92vw); max-height: 85vh; overflow: auto; padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+      html[dark] .tn-workspace .tn-dialog-panel { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
+      .tn-workspace .tn-dialog-head { margin-bottom: 12px; }
+      .tn-workspace .tn-dialog-title { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+      .tn-workspace .tn-dialog-desc { font-size: 13px; color: #606060; margin: 0; }
+      html[dark] .tn-workspace .tn-dialog-desc { color: #aaa; }
+      .tn-workspace .tn-dialog-field { margin-bottom: 12px; }
+      .tn-workspace .tn-dialog-field label { display: block; font-size: 12px; color: #606060; margin-bottom: 4px; font-weight: 500; }
+      html[dark] .tn-workspace .tn-dialog-field label { color: #aaa; }
+      .tn-workspace .tn-dialog-input { width: 100%; padding: 7px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: #fff; }
+      html[dark] .tn-workspace .tn-dialog-input { background: #212121; border-color: #3f3f3f; color: #f1f1f1; }
+      .tn-workspace .tn-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #e0e0e0; }
+      html[dark] .tn-workspace .tn-dialog-foot { border-color: #3f3f3f; }
+      .tn-workspace .tn-dialog-error { color: #d93025; font-size: 12px; margin-top: 8px; display: none; }
 
-      .mtg-workspace .mtg-select-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 4px; cursor: pointer; }
-      .mtg-workspace .mtg-select-row:hover { background: #f2f2f2; }
-      html[dark] .mtg-workspace .mtg-select-row:hover { background: #2a2a2a; }
-      .mtg-workspace .mtg-select-indent { display: inline-block; }
+      .tn-workspace .tn-select-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 4px; cursor: pointer; }
+      .tn-workspace .tn-select-row:hover { background: #f2f2f2; }
+      html[dark] .tn-workspace .tn-select-row:hover { background: #2a2a2a; }
+      .tn-workspace .tn-select-indent { display: inline-block; }
 
-      .mtg-workspace .mtg-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 16px; border-radius: 6px; font-size: 13px; z-index: 2147483649; pointer-events: none; opacity: 0; transition: opacity .2s; }
-      .mtg-workspace .mtg-toast.show { opacity: 1; }
+      .tn-workspace .tn-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 16px; border-radius: 6px; font-size: 13px; z-index: 2147483649; pointer-events: none; opacity: 0; transition: opacity .2s; }
+      .tn-workspace .tn-toast.show { opacity: 1; }
     `;
     const s = document.createElement('style');
     s.textContent = css;
@@ -181,13 +181,13 @@
   }
 
   function toast(workspace, msg, kind) {
-    let t = workspace.shadowRoot.querySelector('.mtg-toast');
+    let t = workspace.shadowRoot.querySelector('.tn-toast');
     if (!t) {
-      t = h('div', { class: 'mtg-toast' });
+      t = h('div', { class: 'tn-toast' });
       workspace.shadowRoot.appendChild(t);
     }
     t.textContent = msg;
-    t.className = 'mtg-toast' + (kind === 'error' ? ' mtg-error' : '') + ' show';
+    t.className = 'tn-toast' + (kind === 'error' ? ' tn-error' : '') + ' show';
     clearTimeout(t._t);
     t._t = setTimeout(() => { t.classList.remove('show'); }, 2200);
   }
@@ -197,7 +197,7 @@
     constructor() {
       this.host = document.createElement('div');
       this.host.id = 'mytube-groups-workspace';
-      this.host.className = 'mtg-workspace';
+      this.host.className = 'tn-workspace';
       this.attachShadow();
       this.state = {
         view: 'groups',
@@ -225,18 +225,18 @@
     }
 
     buildShell() {
-      const shell = h('div', { class: 'mtg-shell' });
-      const bar = h('div', { class: 'mtg-bar' });
-      const brand = h('div', { class: 'mtg-brand', html: ICON.folder + '<span>TubeNexus AI</span>' });
-      const title = h('span', { class: 'mtg-title', text: 'Subscription Manager' });
-      const close = h('button', { class: 'mtg-btn-close', 'aria-label': 'Close manager', title: 'Close', html: ICON.close });
+      const shell = h('div', { class: 'tn-shell' });
+      const bar = h('div', { class: 'tn-bar' });
+      const brand = h('div', { class: 'tn-brand', html: ICON.folder + '<span>TubeNexus AI</span>' });
+      const title = h('span', { class: 'tn-title', text: 'Subscription Manager' });
+      const close = h('button', { class: 'tn-btn-close', 'aria-label': 'Close manager', title: 'Close', html: ICON.close });
       bar.appendChild(brand);
       bar.appendChild(title);
-      bar.appendChild(h('div', { class: 'mtg-spacer' }));
+      bar.appendChild(h('div', { class: 'tn-spacer' }));
       bar.appendChild(close);
       shell.appendChild(bar);
 
-      const tabs = h('div', { class: 'mtg-tabs' });
+      const tabs = h('div', { class: 'tn-tabs' });
       const tabDefs = [
         { id: 'groups', label: 'Groups', icon: ICON.groups },
         { id: 'channels', label: 'Channels', icon: ICON.channels },
@@ -247,7 +247,7 @@
         { id: 'feed', label: 'Feed', icon: ICON.play }
       ];
       for (const def of tabDefs) {
-        const btn = h('button', { class: 'mtg-tab' + (def.id === this.state.view ? ' active' : ''), 'data-tab': def.id, type: 'button', 'aria-label': def.label }, [
+        const btn = h('button', { class: 'tn-tab' + (def.id === this.state.view ? ' active' : ''), 'data-tab': def.id, type: 'button', 'aria-label': def.label }, [
           h('span', { html: def.icon, class: 'ico' }),
           h('span', { text: def.label })
         ]);
@@ -255,11 +255,11 @@
       }
       shell.appendChild(tabs);
 
-      const body = h('div', { class: 'mtg-body' });
+      const body = h('div', { class: 'tn-body' });
       shell.appendChild(body);
 
       close.addEventListener('click', () => this.close());
-      for (const btn of tabs.querySelectorAll('.mtg-tab')) {
+      for (const btn of tabs.querySelectorAll('.tn-tab')) {
         btn.addEventListener('click', () => this.switchView(btn.dataset.tab));
       }
 
@@ -271,7 +271,7 @@
     renderPanels() {
       if (!this.panelsContainer) return;
       this.panelsContainer.textContent = '';
-      const panel = h('div', { class: 'mtg-panel' + (this.state.view === this.state.view ? ' active' : '') });
+      const panel = h('div', { class: 'tn-panel' + (this.state.view === this.state.view ? ' active' : '') });
       this.panelsContainer.appendChild(panel);
       this.renderPanelContent(panel);
     }
@@ -290,7 +290,7 @@
     switchView(id) {
       this.state.view = id;
       // update tab active states
-      const tabs = this.host.shadowRoot ? this.host.shadowRoot.querySelectorAll('.mtg-tab') : this.host.querySelectorAll('.mtg-tab');
+      const tabs = this.host.shadowRoot ? this.host.shadowRoot.querySelectorAll('.tn-tab') : this.host.querySelectorAll('.tn-tab');
       for (const t of tabs) {
         if (t.dataset.tab === id) t.classList.add('active'); else t.classList.remove('active');
       }
@@ -348,18 +348,18 @@
       const rows = Core.flattenTree(roots);
 
       panel.appendChild(h('h2', { text: 'Groups' }));
-      panel.appendChild(h('p', { class: 'mtg-section-title', text: 'Nested groups. Drag to reorder.' }));
+      panel.appendChild(h('p', { class: 'tn-section-title', text: 'Nested groups. Drag to reorder.' }));
 
       const createRow = h('div', { style: 'display:flex;gap:6px;margin-bottom:14px;' });
-      const input = h('input', { class: 'mtg-dialog-input', type: 'text', placeholder: 'New group name' });
-      const btn = h('button', { class: 'mtg-btn primary', text: 'Create' });
+      const input = h('input', { class: 'tn-dialog-input', type: 'text', placeholder: 'New group name' });
+      const btn = h('button', { class: 'tn-btn primary', text: 'Create' });
       createRow.appendChild(input);
       createRow.appendChild(btn);
       panel.appendChild(createRow);
 
-      const tree = h('ul', { class: 'mtg-tree', style: 'list-style:none;margin:0;padding:0;' });
+      const tree = h('ul', { class: 'tn-tree', style: 'list-style:none;margin:0;padding:0;' });
       if (!rows.length) {
-        tree.appendChild(h('div', { class: 'mtg-empty', text: 'No groups yet. Create one above.' }));
+        tree.appendChild(h('div', { class: 'tn-empty', text: 'No groups yet. Create one above.' }));
       } else {
         for (const row of rows) {
           tree.appendChild(this.buildGroupRow(row, data));
@@ -382,14 +382,14 @@
     buildGroupRow(row, data) {
       const li = h('li', { style: 'display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;' });
       li.style.paddingLeft = (8 + row.depth * 14) + 'px';
-      const caret = h('button', { class: 'mtg-icon-btn', html: ICON.chevronDown, style: 'width:22px;height:22px;font-size:12px;' });
+      const caret = h('button', { class: 'tn-icon-btn', html: ICON.chevronDown, style: 'width:22px;height:22px;font-size:12px;' });
       const Icons = globalThis.TubeNexusIcons;
       const g = data && data.groups ? data.groups[row.id] : null;
       const iconHtml = (Icons && g && !g.iconHidden && g.icon)
         ? Icons.renderIconMarkup(g.icon, { size: 15, color: g.iconColor, hidden: g.iconHidden, className: 'tn-group-icon' })
         : '';
       const iconSpan = iconHtml ? h('span', { html: iconHtml, style: 'display:inline-flex;align-items:center;flex:0 0 auto;' }) : null;
-      const name = h('span', { class: 'mtg-cell-name', text: row.name, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' });
+      const name = h('span', { class: 'tn-cell-name', text: row.name, style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;' });
       const count = h('span', { text: String(row.channelCount), style: 'font-size:11px;color:#606060;background:#f2f2f2;padding:1px 6px;border-radius:10px;' });
       const uwCount = h('span', { text: '—', style: 'font-size:11px;color:#9aa0a6;background:#f2f2f2;padding:1px 6px;border-radius:10px;margin-left:4px;' });
       li.appendChild(caret); if (iconSpan) li.appendChild(iconSpan); li.appendChild(name); li.appendChild(count); li.appendChild(uwCount);
@@ -444,40 +444,40 @@
 
       panel.appendChild(h('h2', { text: 'Channels' }));
 
-      const toolbar = h('div', { class: 'mtg-toolbar' });
-      const searchWrap = h('div', { class: 'mtg-search-wrap', html: ICON.search + '<input class="mtg-search" type="search" placeholder="Search channels">' });
+      const toolbar = h('div', { class: 'tn-toolbar' });
+      const searchWrap = h('div', { class: 'tn-search-wrap', html: ICON.search + '<input class="tn-search" type="search" placeholder="Search channels">' });
       const searchIco = searchWrap.firstElementChild;
       const searchInput = searchWrap.querySelector('input');
-      searchWrap.insertBefore(h('span', { html: ICON.search, class: 'mtg-search-ico' }), searchInput);
+      searchWrap.insertBefore(h('span', { html: ICON.search, class: 'tn-search-ico' }), searchInput);
       searchIco.remove();
       toolbar.appendChild(searchWrap);
-      const btnSync = h('button', { class: 'mtg-btn primary', html: ICON.sync + '<span>Sync</span>', type: 'button' });
+      const btnSync = h('button', { class: 'tn-btn primary', html: ICON.sync + '<span>Sync</span>', type: 'button' });
       toolbar.appendChild(btnSync);
       panel.appendChild(toolbar);
 
-      const syncBar = h('div', { class: 'mtg-syncbar', hidden: true });
-      syncBar.innerHTML = '<span class="mtg-dot"></span><span id="mtg-sync-text">Syncing…</span>';
+      const syncBar = h('div', { class: 'tn-syncbar', hidden: true });
+      syncBar.innerHTML = '<span class="tn-dot"></span><span id="tn-sync-text">Syncing…</span>';
       panel.appendChild(syncBar);
 
       const tableWrap = h('div', { style: 'overflow:auto;' });
-      const table = h('table', { class: 'mtg-table' });
+      const table = h('table', { class: 'tn-table' });
       table.innerHTML = `
         <thead>
           <tr>
-            <th style="width:36px;"><input type="checkbox" id="mtg-chk-all"></th>
+            <th style="width:36px;"><input type="checkbox" id="tn-chk-all"></th>
             <th>Channel</th>
             <th style="width:180px;">Groups</th>
             <th style="width:120px;">Status</th>
             <th style="width:140px;">Actions</th>
           </tr>
         </thead>
-        <tbody id="mtg-channels-body"></tbody>
+        <tbody id="tn-channels-body"></tbody>
       `;
       tableWrap.appendChild(table);
       panel.appendChild(tableWrap);
 
-      const body = table.querySelector('#mtg-channels-body');
-      const chkAll = table.querySelector('#mtg-chk-all');
+      const body = table.querySelector('#tn-channels-body');
+      const chkAll = table.querySelector('#tn-chk-all');
 
       const renderRows = () => {
         body.textContent = '';
@@ -490,21 +490,21 @@
             const ic = (Icons && !g.iconHidden && g.icon)
               ? Icons.renderIconMarkup(g.icon, { size: 12, color: g.iconColor, hidden: g.iconHidden, className: 'tn-group-icon' })
               : '';
-            return '<span class="mtg-chip mtg-chip-group">' + ic + esc(g.name) + '</span>';
+            return '<span class="tn-chip tn-chip-group">' + ic + esc(g.name) + '</span>';
           }).join('');
           const watched = (ch.watched || []).length;
-          const statusHtml = '<span class="mtg-cell-status">' + (watched ? watched + ' watched' : 'Active') + '</span>';
+          const statusHtml = '<span class="tn-cell-status">' + (watched ? watched + ' watched' : 'Active') + '</span>';
           const actionHtml =
-            '<button class="mtg-icon-btn" data-act="groups" data-id="' + esc(ch.id) + '" title="Set groups" aria-label="Set groups">' + ICON.folder + '</button>' +
-            '<button class="mtg-icon-btn" data-act="add-new-group" data-id="' + esc(ch.id) + '" title="Add to new group" aria-label="Add to new group">' + ICON.plus + '</button>' +
-            '<button class="mtg-icon-btn" data-act="remove-all" data-id="' + esc(ch.id) + '" title="Remove from all groups" aria-label="Remove from all groups">' + ICON.warning + '</button>' +
-            '<button class="mtg-icon-btn" data-act="unsub" data-id="' + esc(ch.id) + '" title="Unsubscribe" aria-label="Unsubscribe">' + ICON.trash + '</button>';
+            '<button class="tn-icon-btn" data-act="groups" data-id="' + esc(ch.id) + '" title="Set groups" aria-label="Set groups">' + ICON.folder + '</button>' +
+            '<button class="tn-icon-btn" data-act="add-new-group" data-id="' + esc(ch.id) + '" title="Add to new group" aria-label="Add to new group">' + ICON.plus + '</button>' +
+            '<button class="tn-icon-btn" data-act="remove-all" data-id="' + esc(ch.id) + '" title="Remove from all groups" aria-label="Remove from all groups">' + ICON.warning + '</button>' +
+            '<button class="tn-icon-btn" data-act="unsub" data-id="' + esc(ch.id) + '" title="Unsubscribe" aria-label="Unsubscribe">' + ICON.trash + '</button>';
           tr.innerHTML =
             '<td><input type="checkbox" data-check="' + esc(ch.id) + '"></td>' +
-            '<td><div style="display:flex;align-items:center;gap:10px;min-width:0;"><img class="mtg-cell-avatar" src="' + esc(ch.icon || '') + '" onerror="this.style.display=\'none\'" alt=""><div class="mtg-cell-name" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;">' + esc(ch.title) + '</div><div class="mtg-cell-sub">' + esc(ch.handle || ch.id) + '</div></div></td>' +
+            '<td><div style="display:flex;align-items:center;gap:10px;min-width:0;"><img class="tn-cell-avatar" src="' + esc(ch.icon || '') + '" onerror="this.style.display=\'none\'" alt=""><div class="tn-cell-name" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;">' + esc(ch.title) + '</div><div class="tn-cell-sub">' + esc(ch.handle || ch.id) + '</div></div></td>' +
             '<td><div class="chips" style="display:flex;flex-wrap:wrap;gap:4px;">' + (groupChips || '<span style="font-size:11px;color:#999;">None</span>') + '</div></td>' +
-            '<td class="mtg-cell-status">' + statusHtml + '</td>' +
-            '<td class="mtg-cell-actions">' + actionHtml + '</td>';
+            '<td class="tn-cell-status">' + statusHtml + '</td>' +
+            '<td class="tn-cell-actions">' + actionHtml + '</td>';
           frag.appendChild(tr);
         }
         body.appendChild(frag);
@@ -547,10 +547,10 @@
       const data = this.state.data || { groups: {}, channels: {}, tags: {} };
       const tags = Object.values(data.tags || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       panel.appendChild(h('h2', { text: 'Tags' }));
-      if (!tags.length) { panel.appendChild(h('div', { class: 'mtg-empty', text: 'No tags yet.' })); return; }
+      if (!tags.length) { panel.appendChild(h('div', { class: 'tn-empty', text: 'No tags yet.' })); return; }
       const grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;' });
       for (const tag of tags) {
-        const card = h('div', { class: 'mtg-panel', style: 'padding:12px;' });
+        const card = h('div', { class: 'tn-panel', style: 'padding:12px;' });
         card.innerHTML =
           '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><span style="width:10px;height:10px;border-radius:4px;display:inline-block;background:' + esc(tag.color) + '"></span><strong>' + esc(tag.name) + '</strong><span style="margin-left:auto;font-size:11px;color:#606060;">' + (tag.channelIds || []).length + ' channel' + ((tag.channelIds || []).length === 1 ? '' : 's') + '</span></div>' +
           '<div style="font-size:12px;color:#606060;">No channels tagged yet.</div>';
@@ -574,7 +574,7 @@
       row.appendChild(stat('Tags', Object.keys(data.tags || {}).length));
       panel.appendChild(row);
       const btns = h('div', { style: 'margin-top:14px;display:flex;gap:8px;' });
-      const exp = h('button', { class: 'mtg-btn primary', text: 'Download JSON', type: 'button' });
+      const exp = h('button', { class: 'tn-btn primary', text: 'Download JSON', type: 'button' });
       exp.addEventListener('click', async () => {
         try {
           const api = ext();
@@ -601,9 +601,9 @@
     renderSettings(panel) {
       panel.textContent = '';
       panel.appendChild(h('h2', { text: 'Settings' }));
-      panel.appendChild(h('p', { class: 'mtg-section-title', text: 'Appearance' }));
+      panel.appendChild(h('p', { class: 'tn-section-title', text: 'Appearance' }));
       const row = h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:16px;' });
-      const btn = h('button', { class: 'mtg-btn', text: this.state.darkMode ? 'Light theme' : 'Dark theme', type: 'button' });
+      const btn = h('button', { class: 'tn-btn', text: this.state.darkMode ? 'Light theme' : 'Dark theme', type: 'button' });
       btn.addEventListener('click', () => {
         this.state.darkMode = !this.state.darkMode;
         const html = document.documentElement;
@@ -622,7 +622,7 @@
       const Feed = globalThis.TubeNexusFeed;
       if (!Feed) {
         panel.appendChild(h('h2', { text: 'Nexus Feed' }));
-        panel.appendChild(h('div', { class: 'mtg-empty', text: 'Feed module not loaded. Please reload the extension.' }));
+        panel.appendChild(h('div', { class: 'tn-empty', text: 'Feed module not loaded. Please reload the extension.' }));
         return;
       }
 
@@ -633,7 +633,7 @@
       const selWrap = h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:14px;' });
       const label = h('span', { text: 'Group:', style: 'font-size:12px;color:#606060;white-space:nowrap;' });
       html[dark] && label;
-      const select = h('select', { class: 'mtg-dialog-input', style: 'width:220px;' });
+      const select = h('select', { class: 'tn-dialog-input', style: 'width:220px;' });
       const defaultOpt = h('option', { value: '', text: 'Select a group…' });
       select.appendChild(defaultOpt);
       for (const g of groups) {
@@ -642,13 +642,13 @@
       selWrap.appendChild(label); selWrap.appendChild(select);
       panel.appendChild(selWrap);
 
-      const feedBody = h('div', { id: 'mtg-workspace-feed-body', style: 'width:100%;min-height:400px;' });
+      const feedBody = h('div', { id: 'tn-workspace-feed-body', style: 'width:100%;min-height:400px;' });
       panel.appendChild(feedBody);
 
-      const toolbar = h('div', { class: 'mtg-toolbar', style: 'margin-top:14px;flex-wrap:wrap;' });
-      const gridBtn = h('button', { class: 'mtg-btn primary', text: 'Grid View', type: 'button' });
-      const listBtn = h('button', { class: 'mtg-btn', text: 'List View', type: 'button' });
-      const refreshBtn = h('button', { class: 'mtg-btn', html: ICON.sync + '<span>Refresh</span>', type: 'button' });
+      const toolbar = h('div', { class: 'tn-toolbar', style: 'margin-top:14px;flex-wrap:wrap;' });
+      const gridBtn = h('button', { class: 'tn-btn primary', text: 'Grid View', type: 'button' });
+      const listBtn = h('button', { class: 'tn-btn', text: 'List View', type: 'button' });
+      const refreshBtn = h('button', { class: 'tn-btn', html: ICON.sync + '<span>Refresh</span>', type: 'button' });
       toolbar.appendChild(gridBtn); toolbar.appendChild(listBtn); toolbar.appendChild(refreshBtn);
       panel.appendChild(toolbar);
 
@@ -663,10 +663,10 @@
           list = list.filter((v) => String(v.title || '').toLowerCase().includes(q) || String(v.channelTitle || '').toLowerCase().includes(q));
         }
         if (!list.length) {
-          feedBody.appendChild(h('div', { class: 'mtg-empty', text: 'No videos found. Select a group and click Refresh.' }));
+          feedBody.appendChild(h('div', { class: 'tn-empty', text: 'No videos found. Select a group and click Refresh.' }));
           return;
         }
-        const grid = h('div', { class: 'mtg-feed-grid', style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;' });
+        const grid = h('div', { class: 'tn-feed-grid', style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;' });
         for (const v of list) {
           const chId = v.channelId || '';
           const ch = data.channels[chId] || { id: chId, title: v.channelTitle || 'Unknown Channel', icon: '' };
@@ -679,7 +679,7 @@
         abortCtrl?.abort();
         abortCtrl = new AbortController();
         feedBody.textContent = '';
-        feedBody.appendChild(h('div', { class: 'mtg-empty', text: 'Loading videos…' }));
+        feedBody.appendChild(h('div', { class: 'tn-empty', text: 'Loading videos…' }));
 
         const fetchFn = async (channelId) => {
           try {
@@ -700,7 +700,7 @@
         } catch (e) {
           if (e.name === 'AbortError') return;
           feedBody.textContent = '';
-          feedBody.appendChild(h('div', { class: 'mtg-empty', text: 'Failed to load: ' + esc(e.message || String(e)) }));
+          feedBody.appendChild(h('div', { class: 'tn-empty', text: 'Failed to load: ' + esc(e.message || String(e)) }));
         }
       };
 
@@ -724,30 +724,30 @@
       const contentType = video.link && video.link.includes('/shorts/') ? 'Shorts' : 'Video';
       const typeColor = video.link && video.link.includes('/shorts/') ? '#7c4dff' : '#065fd4';
 
-      const card = h('div', { class: 'mtg-feed-card', style: 'height:260px;' });
-      const thumbWrap = h('div', { class: 'mtg-feed-thumb-wrap' });
-      const thumb = h('img', { class: 'mtg-feed-thumb', src: video.thumbnail || '', alt: '', loading: 'lazy' });
+      const card = h('div', { class: 'tn-feed-card', style: 'height:260px;' });
+      const thumbWrap = h('div', { class: 'tn-feed-thumb-wrap' });
+      const thumb = h('img', { class: 'tn-feed-thumb', src: video.thumbnail || '', alt: '', loading: 'lazy' });
       thumb.onerror = function () { this.style.display = 'none'; };
-      const typeBadge = h('span', { class: 'mtg-feed-type-badge', text: contentType, style: 'background:' + typeColor + ';' });
+      const typeBadge = h('span', { class: 'tn-feed-type-badge', text: contentType, style: 'background:' + typeColor + ';' });
       thumbWrap.appendChild(thumb); thumbWrap.appendChild(typeBadge);
 
-      const body = h('div', { class: 'mtg-feed-card-body', style: 'padding:8px;' });
-      const channelRow = h('div', { class: 'mtg-feed-channel-row', style: 'margin-bottom:6px;' });
-      const avatar = h('img', { class: 'mtg-feed-avatar', src: channelInfo.icon || '', alt: '' });
+      const body = h('div', { class: 'tn-feed-card-body', style: 'padding:8px;' });
+      const channelRow = h('div', { class: 'tn-feed-channel-row', style: 'margin-bottom:6px;' });
+      const avatar = h('img', { class: 'tn-feed-avatar', src: channelInfo.icon || '', alt: '' });
       avatar.onerror = function () { this.style.display = 'none'; };
-      const channelInfoDiv = h('div', { class: 'mtg-feed-channel-info' });
-      const channelName = h('span', { class: 'mtg-feed-channel-name', text: channelInfo.title || channelInfo.id });
-      const pubDate = h('span', { class: 'mtg-feed-pub-date', text: pubText });
+      const channelInfoDiv = h('div', { class: 'tn-feed-channel-info' });
+      const channelName = h('span', { class: 'tn-feed-channel-name', text: channelInfo.title || channelInfo.id });
+      const pubDate = h('span', { class: 'tn-feed-pub-date', text: pubText });
       channelInfoDiv.appendChild(channelName); channelInfoDiv.appendChild(pubDate);
       channelRow.appendChild(avatar); channelRow.appendChild(channelInfoDiv);
 
-      const title = h('h2', { class: 'mtg-feed-title', text: video.title || 'Unknown' });
-      const meta = h('div', { class: 'mtg-feed-meta' });
+      const title = h('h2', { class: 'tn-feed-title', text: video.title || 'Unknown' });
+      const meta = h('div', { class: 'tn-feed-meta' });
       if (viewsText) meta.appendChild(h('span', { text: viewsText }));
 
-      const actions = h('div', { class: 'mtg-feed-actions' });
-      const openBtn = h('button', { class: 'mtg-feed-action-btn', 'aria-label': 'Open video', title: 'Open video', html: ICON.play });
-      const newTabBtn = h('button', { class: 'mtg-feed-action-btn', 'aria-label': 'Open in new tab', title: 'Open in new tab', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' });
+      const actions = h('div', { class: 'tn-feed-actions' });
+      const openBtn = h('button', { class: 'tn-feed-action-btn', 'aria-label': 'Open video', title: 'Open video', html: ICON.play });
+      const newTabBtn = h('button', { class: 'tn-feed-action-btn', 'aria-label': 'Open in new tab', title: 'Open in new tab', html: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>' });
       openBtn.addEventListener('click', (e) => { e.stopPropagation(); if (video.link) window.location.href = video.link; });
       newTabBtn.addEventListener('click', (e) => { e.stopPropagation(); if (video.link) window.open(video.link, '_blank'); });
       actions.appendChild(openBtn); actions.appendChild(newTabBtn);
@@ -778,7 +778,7 @@
 
       syncBar.hidden = false;
       syncBar.classList.add('syncing');
-      const syncText = syncBar.querySelector('#mtg-sync-text');
+      const syncText = syncBar.querySelector('#tn-sync-text');
       syncText.textContent = 'Loading cached channels…';
 
       // 1. Display cached channels immediately from local storage.
@@ -905,21 +905,21 @@
       const rows = Core.flattenTree(Core.buildGroupTree(data.groups));
       const picked = new Set(channel.groups || []);
 
-      const dlg = h('div', { class: 'mtg-dialog' });
-      const backdrop = h('div', { class: 'mtg-dialog-backdrop' });
-      const panelDlg = h('div', { class: 'mtg-dialog-panel' });
+      const dlg = h('div', { class: 'tn-dialog' });
+      const backdrop = h('div', { class: 'tn-dialog-backdrop' });
+      const panelDlg = h('div', { class: 'tn-dialog-panel' });
       panelDlg.innerHTML =
-        '<div class="mtg-dialog-head"><h2 class="mtg-dialog-title">Groups for ' + esc(channel.title) + '</h2><p class="mtg-dialog-desc">Tick every group this channel belongs to.</p></div>' +
-        '<div class="mtg-dialog-field"><div id="mtg-pick-list"></div></div>' +
-        '<p class="mtg-dialog-error" id="mtg-dialog-error"></p>' +
-        '<div class="mtg-dialog-foot"><button class="mtg-btn" type="button">Cancel</button><button class="mtg-btn primary" type="button">Save</button></div>';
+        '<div class="tn-dialog-head"><h2 class="tn-dialog-title">Groups for ' + esc(channel.title) + '</h2><p class="tn-dialog-desc">Tick every group this channel belongs to.</p></div>' +
+        '<div class="tn-dialog-field"><div id="tn-pick-list"></div></div>' +
+        '<p class="tn-dialog-error" id="tn-dialog-error"></p>' +
+        '<div class="tn-dialog-foot"><button class="tn-btn" type="button">Cancel</button><button class="tn-btn primary" type="button">Save</button></div>';
       dlg.appendChild(backdrop);
       dlg.appendChild(panelDlg);
       this.shadow.appendChild(dlg);
 
-      const pickList = panelDlg.querySelector('#mtg-pick-list');
+      const pickList = panelDlg.querySelector('#tn-pick-list');
       for (const row of rows) {
-        const label = h('label', { class: 'mtg-select-row', style: 'paddingLeft:' + (20 + row.depth * 16) + 'px' });
+        const label = h('label', { class: 'tn-select-row', style: 'paddingLeft:' + (20 + row.depth * 16) + 'px' });
         const cb = h('input', { type: 'checkbox', value: row.id });
         cb.checked = picked.has(row.id);
         cb.addEventListener('change', () => { if (cb.checked) picked.add(row.id); else picked.delete(row.id); });
@@ -927,8 +927,8 @@
         label.appendChild(cb); label.appendChild(span); pickList.appendChild(label);
       }
 
-      const cancel = panelDlg.querySelector('.mtg-btn:not(.primary)');
-      const save = panelDlg.querySelector('.mtg-btn.primary');
+      const cancel = panelDlg.querySelector('.tn-btn:not(.primary)');
+      const save = panelDlg.querySelector('.tn-btn.primary');
       const closeDlg = () => { dlg.remove(); };
       cancel.addEventListener('click', closeDlg);
       backdrop.addEventListener('click', closeDlg);
@@ -938,7 +938,7 @@
           closeDlg();
           this.renderChannels(panel);
           toast(this.shadow, 'Groups updated');
-        } catch (e) { panelDlg.querySelector('#mtg-dialog-error').textContent = e.message || 'Save failed'; panelDlg.querySelector('#mtg-dialog-error').style.display = 'block'; }
+        } catch (e) { panelDlg.querySelector('#tn-dialog-error').textContent = e.message || 'Save failed'; panelDlg.querySelector('#tn-dialog-error').style.display = 'block'; }
       });
     }
 
@@ -952,7 +952,7 @@
       if (!ok) return;
       try {
         await this.mutate((d) => Core.removeChannel(d, channelId));
-        this.renderChannels(this.panelsContainer.querySelector('.mtg-panel'));
+        this.renderChannels(this.panelsContainer.querySelector('.tn-panel'));
         toast(this.shadow, 'Removed from local records');
       } catch (e) { toast(this.shadow, e.message || 'Remove failed', 'error'); }
     }
@@ -995,40 +995,40 @@
       const Community = globalThis.TubeNexusCommunity;
       if (!Community) {
         panel.appendChild(h('h2', { text: 'Community Posts' }));
-        panel.appendChild(h('div', { class: 'mtg-empty', text: 'Community module not loaded. Please reload the extension.' }));
+        panel.appendChild(h('div', { class: 'tn-empty', text: 'Community module not loaded. Please reload the extension.' }));
         return;
       }
 
       panel.appendChild(h('h2', { text: 'Community Posts' }));
 
-      const notice = h('div', { class: 'mtg-fallback-notice' }, [
+      const notice = h('div', { class: 'tn-fallback-notice' }, [
         h('span', { text: 'No authorized public feed for YouTube community posts.' }),
         h('span', { text: 'Links open each channel’s Posts page on YouTube.' })
       ]);
       panel.appendChild(notice);
 
-      const toolbar = h('div', { class: 'mtg-toolbar' });
-      const searchWrap = h('div', { class: 'mtg-search-wrap', html: '<span class="mtg-search-ico">' + ICON.search + '</span><input class="mtg-search" type="search" placeholder="Search posts">' });
+      const toolbar = h('div', { class: 'tn-toolbar' });
+      const searchWrap = h('div', { class: 'tn-search-wrap', html: '<span class="tn-search-ico">' + ICON.search + '</span><input class="tn-search" type="search" placeholder="Search posts">' });
       toolbar.appendChild(searchWrap);
-      const refreshBtn = h('button', { class: 'mtg-btn secondary', html: ICON.sync + '<span>Refresh</span>', type: 'button' });
+      const refreshBtn = h('button', { class: 'tn-btn secondary', html: ICON.sync + '<span>Refresh</span>', type: 'button' });
       toolbar.appendChild(refreshBtn);
       panel.appendChild(toolbar);
 
-      const readControls = h('div', { class: 'mtg-read-controls' });
-      const markAllBtn = h('button', { class: 'mtg-btn small', text: 'Mark all read', type: 'button' });
-      const unreadOnlyBtn = h('button', { class: 'mtg-btn small', text: 'Unread only', type: 'button' });
-      const countBadge = h('span', { class: 'mtg-count-badge', text: '0 posts' });
+      const readControls = h('div', { class: 'tn-read-controls' });
+      const markAllBtn = h('button', { class: 'tn-btn small', text: 'Mark all read', type: 'button' });
+      const unreadOnlyBtn = h('button', { class: 'tn-btn small', text: 'Unread only', type: 'button' });
+      const countBadge = h('span', { class: 'tn-count-badge', text: '0 posts' });
       readControls.appendChild(countBadge); readControls.appendChild(markAllBtn); readControls.appendChild(unreadOnlyBtn);
       panel.appendChild(readControls);
 
-      const postsBody = h('div', { id: 'mtg-workspace-posts-body', style: 'min-height:400px;' });
+      const postsBody = h('div', { id: 'tn-workspace-posts-body', style: 'min-height:400px;' });
       panel.appendChild(postsBody);
 
       const data = this.state.data || { groups: {}, channels: {}, tags: {} };
       const groups = Object.values(data.groups || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       const selWrap = h('div', { style: 'display:flex;align-items:center;gap:10px;margin-bottom:14px;' });
       const label = h('span', { text: 'Group:', style: 'font-size:12px;color:#606060;white-space:nowrap;' });
-      const select = h('select', { class: 'mtg-dialog-input', style: 'width:220px;' });
+      const select = h('select', { class: 'tn-dialog-input', style: 'width:220px;' });
       const defaultOpt = h('option', { value: '', text: 'Select a group…' });
       select.appendChild(defaultOpt);
       for (const g of groups) {
@@ -1072,10 +1072,10 @@
           list = list.filter((p) => !readStore.isRead(p.id));
         }
         if (!list.length) {
-          postsBody.appendChild(h('div', { class: 'mtg-empty', text: 'No community posts found.' }));
+          postsBody.appendChild(h('div', { class: 'tn-empty', text: 'No community posts found.' }));
           return;
         }
-        const grid = h('div', { class: 'mtg-posts-grid' });
+        const grid = h('div', { class: 'tn-posts-grid' });
         for (const p of list) {
           grid.appendChild(renderPostCard(p, data));
         }
@@ -1084,43 +1084,43 @@
       };
 
       const renderPostCard = (p, data) => {
-        const card = h('div', { class: 'mtg-post-card' });
-        const header = h('div', { class: 'mtg-post-header' });
-        const avatar = h('img', { class: 'mtg-post-avatar', src: p.channelAvatar || '', alt: '' });
+        const card = h('div', { class: 'tn-post-card' });
+        const header = h('div', { class: 'tn-post-header' });
+        const avatar = h('img', { class: 'tn-post-avatar', src: p.channelAvatar || '', alt: '' });
         avatar.onerror = function () { this.style.display = 'none'; };
-        const info = h('div', { class: 'mtg-post-info' });
+        const info = h('div', { class: 'tn-post-info' });
         const channelRow = h('div', { style: 'display:flex;align-items:center;gap:6px;' });
-        const channelName = h('span', { class: 'mtg-post-channel', text: p.channelName || p.channelId });
-        const date = h('span', { class: 'mtg-post-date', text: p.pubMs ? new Date(p.pubMs).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '' });
+        const channelName = h('span', { class: 'tn-post-channel', text: p.channelName || p.channelId });
+        const date = h('span', { class: 'tn-post-date', text: p.pubMs ? new Date(p.pubMs).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '' });
         channelRow.appendChild(channelName); channelRow.appendChild(date);
         info.appendChild(channelRow);
 
-        const readBadge = h('span', { class: 'mtg-read-badge ' + (readStore && readStore.isRead(p.id) ? 'read' : 'unread'), text: (readStore && readStore.isRead(p.id) ? 'Read' : 'Unread') });
+        const readBadge = h('span', { class: 'tn-read-badge ' + (readStore && readStore.isRead(p.id) ? 'read' : 'unread'), text: (readStore && readStore.isRead(p.id) ? 'Read' : 'Unread') });
         header.appendChild(avatar); header.appendChild(info); header.appendChild(readBadge);
 
-        const text = h('div', { class: 'mtg-post-text', text: p.text || '(no text)' });
+        const text = h('div', { class: 'tn-post-text', text: p.text || '(no text)' });
 
-        const imagesWrap = h('div', { class: 'mtg-post-images' });
+        const imagesWrap = h('div', { class: 'tn-post-images' });
         for (const img of p.images || []) {
-          imagesWrap.appendChild(h('img', { class: 'mtg-post-image', src: img, alt: '' }));
+          imagesWrap.appendChild(h('img', { class: 'tn-post-image', src: img, alt: '' }));
         }
 
-        const engagement = h('div', { class: 'mtg-post-engagement' });
+        const engagement = h('div', { class: 'tn-post-engagement' });
         engagement.appendChild(h('span', { text: p.engagement && p.engagement.likes ? '\uD83D\uDC4D ' + p.engagement.likes : '' }));
         engagement.appendChild(h('span', { text: p.engagement && p.engagement.comments ? '\uD83D\uDCC8 ' + p.engagement.comments : '' }));
 
-        const actions = h('div', { class: 'mtg-post-actions' });
-        const markBtn = h('button', { class: 'mtg-post-action-btn', 'aria-label': readStore && readStore.isRead(p.id) ? 'Mark unread' : 'Mark read', title: readStore && readStore.isRead(p.id) ? 'Mark unread' : 'Mark read', html: (readStore && readStore.isRead(p.id) ? ICON.check : ICON.cancel) });
+        const actions = h('div', { class: 'tn-post-actions' });
+        const markBtn = h('button', { class: 'tn-post-action-btn', 'aria-label': readStore && readStore.isRead(p.id) ? 'Mark unread' : 'Mark read', title: readStore && readStore.isRead(p.id) ? 'Mark unread' : 'Mark read', html: (readStore && readStore.isRead(p.id) ? ICON.check : ICON.cancel) });
         markBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (readStore) {
             if (readStore.isRead(p.id)) readStore.markUnread(p.id); else readStore.markRead(p.id);
             readBadge.textContent = readStore.isRead(p.id) ? 'Read' : 'Unread';
-            readBadge.className = 'mtg-read-badge ' + (readStore.isRead(p.id) ? 'read' : 'unread');
+            readBadge.className = 'tn-read-badge ' + (readStore.isRead(p.id) ? 'read' : 'unread');
             refreshCount();
           }
         });
-        const openBtn = h('button', { class: 'mtg-btn-open mtg-btn', text: 'Open on YouTube', type: 'button' });
+        const openBtn = h('button', { class: 'tn-btn-open tn-btn', text: 'Open on YouTube', type: 'button' });
         openBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           if (p.postUrl) window.open(p.postUrl, '_blank');
@@ -1140,8 +1140,8 @@
         abortCtrl?.abort();
         abortCtrl = new AbortController();
         postsBody.textContent = '';
-        postsBody.appendChild(h('div', { class: 'mtg-loading' }, [
-          h('div', { class: 'mtg-spinner' }),
+        postsBody.appendChild(h('div', { class: 'tn-loading' }, [
+          h('div', { class: 'tn-spinner' }),
           h('p', { text: 'Loading community posts…' })
         ]));
 
@@ -1157,7 +1157,7 @@
         } catch (e) {
           if (e.name === 'AbortError') return;
           postsBody.textContent = '';
-          postsBody.appendChild(h('div', { class: 'mtg-empty', text: 'Failed to load: ' + esc(e.message || String(e)) }));
+          postsBody.appendChild(h('div', { class: 'tn-empty', text: 'Failed to load: ' + esc(e.message || String(e)) }));
         }
       };
 

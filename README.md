@@ -5,10 +5,10 @@
 **TubeNexus AI** is a browser extension that organizes your YouTube subscriptions into nested groups with smart tags and optional AI-powered categorization. Manage your channels directly inside YouTube with a native sidebar and full-width management workspace.
 
 **Author:** VINOJAN  
-**Repository:** MyTube-Groups  
-**Branch:** `fix/mv3-runtime-errors`  
+**Repository:** MyTube-Groups (`fix/mv3-runtime-errors` branch)  
 **Manifest Version:** 3  
 **Supported browsers:** Chrome, Firefox  
+**Current version:** 0.9.0-beta
 
 ---
 
@@ -17,7 +17,7 @@
 - **Native YouTube sidebar** — A single Groups container positioned between *You* and *Subscriptions*, with expand/collapse, nested groups, and inline group creation.
 - **Full-width management workspace** — Opened from the Tags button beside YouTube's Create button; closing it restores YouTube.
 - **Nested groups** — Organize groups inside groups, as deep as you like. Drag to reorder.
-- **Automatic subscription synchronization** — Manual sync from YouTube's subscriptions page; fast 1,000-channel discovery engine. Groups, tags, and channel assignments are preserved.
+- **Manual subscription synchronization** — Sync from YouTube's subscriptions page; fast 1,000-channel discovery engine. Groups, tags, and channel assignments are preserved.
 - **Channel management** — Add group, add to new group, remove from all groups, unsubscribe with confirmation, set groups.
 - **Smart tags & Unlimited Smart Filters** — Unlimited simultaneous tag & group selection with ANY (OR), ALL (AND), and NOT exclusion, searchable filter chips, unassigned/uncategorized toggles, saved smart filters, and real-time channel counts.
 - **Icon Studio** — Customize group icons with a searchable offline bundled SVG library (categories, pagination, caching), emoji picker, optional on-demand Iconify online search, local PNG/JPEG/WebP image upload with client-side resizing/compression, custom colors, favorites, recents, hide-icon toggle, and live preview. Icons render consistently across the YouTube sidebar, nested groups, Groups manager, and native workspace, and persist in JSON backups.
@@ -55,6 +55,10 @@ python scripts/pack.py
 ```
 
 This produces `mytube-groups-chrome.zip` (~139 KB, 29 entries) and `mytube-groups-firefox.zip` (~139 KB, 29 entries).
+
+### Version
+
+Current version: **0.9.0-beta** (pre-release). Not a production release.
 
 ---
 
@@ -122,18 +126,6 @@ TubeNexus AI tracks watched video state locally only — no data leaves your bro
 - **Group intelligence** — Unwatched video counts per group, including nested subgroup channels, deduplicated. Sidebar counters update immediately. Cached counts are clearly distinguished from complete channel history.
 - **Local & private** — Watched history is stored under `myTubeWatchedData` in local storage only. Preserved during JSON backup and restore. Synchronized across open browser tabs via `storage.onChanged`.
 
-### Testing
-
-Run the full regression suite:
-
-```bash
-node --test tests/*.test.js tests/*.test.mjs
-```
-
-Baseline: **281 tests, 0 failures.** (includes all prior phases plus Nexus Sync backup/snapshot tests)
-
-No Selenium is used. Tests run in Node directly.
-
 ---
 
 ## 🗂️ Project structure
@@ -181,6 +173,23 @@ node --test tests/*.test.js tests/*.test.mjs
 Baseline: **281 tests, 0 failures.** (includes all prior phases plus Nexus Sync backup/snapshot tests)
 
 No Selenium is used. Tests run in Node directly.
+
+---
+
+## ⚠️ Feature status honesty
+
+- **Community Pulse:** Fallback mode only. No authorized public data source exists for YouTube community posts, so posts are shown via clearly labeled channel Posts page links. No fabricated data.
+- **Smart Sort:** Limited metadata coverage. Sorting coverage is clearly indicated for metadata not available from RSS (duration, view count).
+- **Google Drive synchronization:** Deferred. Local backup/snapshot only; optional cloud sync requires external OAuth setup and is intentionally not bundled.
+
+---
+
+## 🚧 Known limitations
+
+- No automatic subscription discovery (manual sync only).
+- No production release yet — current version is 0.9.0-beta.
+- Extension IDs and storage keys (`myTubeGroupsData`, `myTubeWatchedData`, etc.) are preserved across renames to protect existing user data.
+- API keys, OAuth tokens, and credentials are stripped from every backup and snapshot.
 
 ---
 

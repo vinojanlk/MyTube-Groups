@@ -4,7 +4,7 @@
  * Compact watched indicators, lightweight hover controls,
  * accessible keyboard interactions, dark and light themes.
  */
-.mtg-watched-badge {
+.tn-watched-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -18,24 +18,24 @@
   border: 1px solid #bbdefb;
   white-space: nowrap;
 }
-html[dark] .mtg-watched-badge, body[dark] .mtg-watched-badge {
+html[dark] .tn-watched-badge, body[dark] .tn-watched-badge {
   background: #1a3a5c;
   color: #9bb8f4;
   border-color: #3d5afe;
 }
 
-.mtg-watched-badge.watched {
+.tn-watched-badge.watched {
   background: #f3e8ff;
   color: #7c4dff;
   border-color: #c3a6ff;
 }
-html[dark] .mtg-watched-badge.watched {
+html[dark] .tn-watched-badge.watched {
   background: #3a255c;
   color: #c3a6ff;
   border-color: #7c4dff;
 }
 
-.mtg-watched-btn {
+.tn-watched-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -49,41 +49,41 @@ html[dark] .mtg-watched-badge.watched {
   cursor: pointer;
   white-space: nowrap;
 }
-html[dark] .mtg-watched-btn {
+html[dark] .tn-watched-btn {
   background: #212121;
   border-color: #3f3f3f;
   color: #f1f1f1;
 }
-.mtg-watched-btn:hover {
+.tn-watched-btn:hover {
   background: #f2f2f2;
   border-color: #7c4dff;
   color: #7c4dff;
 }
-html[dark] .mtg-watched-btn:hover {
+html[dark] .tn-watched-btn:hover {
   background: #2a2a2a;
   border-color: #c3a6ff;
   color: #c3a6ff;
 }
-.mtg-watched-btn.watched {
+.tn-watched-btn.watched {
   background: #7c4dff;
   color: #fff;
   border-color: #7c4dff;
 }
-.mtg-watched-btn.watched:hover {
+.tn-watched-btn.watched:hover {
   background: #6a3df0;
 }
-.mtg-watched-btn[disabled] {
+.tn-watched-btn[disabled] {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.mtg-watched-thumb-dim {
+.tn-watched-thumb-dim {
   opacity: 0.45;
   filter: grayscale(60%);
   transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
-.mtg-watched-toolbar {
+.tn-watched-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -92,12 +92,12 @@ html[dark] .mtg-watched-btn:hover {
   background: #f9f9f9;
   flex-wrap: wrap;
 }
-html[dark] .mtg-watched-toolbar {
+html[dark] .tn-watched-toolbar {
   background: #212121;
   border-color: #3f3f3f;
 }
 
-.mtg-watched-toggle {
+.tn-watched-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -110,33 +110,33 @@ html[dark] .mtg-watched-toolbar {
   font-weight: 500;
   cursor: pointer;
 }
-html[dark] .mtg-watched-toggle {
+html[dark] .tn-watched-toggle {
   background: #212121;
   border-color: #3f3f3f;
   color: #f1f1f1;
 }
-.mtg-watched-toggle:hover {
+.tn-watched-toggle:hover {
   background: #f2f2f2;
 }
-html[dark] .mtg-watched-toggle:hover {
+html[dark] .tn-watched-toggle:hover {
   background: #2a2a2a;
 }
 
-.mtg-watched-counter {
+.tn-watched-counter {
   font-size: 12px;
   color: #606060;
   margin-left: auto;
 }
-html[dark] .mtg-watched-counter {
+html[dark] .tn-watched-counter {
   color: #aaa;
 }
-.mtg-watched-counter.cached {
+.tn-watched-counter.cached {
   color: #9aa0a6;
   font-style: italic;
 }
 
 /* Compact inline watched pill on video cards */
-.mtg-watched-pill {
+.tn-watched-pill {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -154,24 +154,24 @@ html[dark] .mtg-watched-counter {
   pointer-events: none;
   user-select: none;
 }
-html[dark] .mtg-watched-pill {
+html[dark] .tn-watched-pill {
   background: rgba(124, 77, 255, 0.25);
   color: #c3a6ff;
   border-color: rgba(124, 77, 255, 0.45);
 }
 
-.mtg-watched-actions {
+.tn-watched-actions {
   display: flex;
   gap: 4px;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-.mtg-watched-card:hover .mtg-watched-actions,
-.mtg-watched-actions:focus-within {
+.tn-watched-card:hover .tn-watched-actions,
+.tn-watched-actions:focus-within {
   opacity: 1;
 }
 
-.mtg-watched-action {
+.tn-watched-action {
   width: 28px;
   height: 28px;
   border: none;
@@ -184,43 +184,43 @@ html[dark] .mtg-watched-pill {
   font-size: 13px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.12);
 }
-html[dark] .mtg-watched-action {
+html[dark] .tn-watched-action {
   background: #303030;
   color: #aaa;
   box-shadow: 0 1px 3px rgba(0,0,0,0.35);
 }
-.mtg-watched-action:hover {
+.tn-watched-action:hover {
   background: #e0e0e0;
   color: #222;
 }
-html[dark] .mtg-watched-action:hover {
+html[dark] .tn-watched-action:hover {
   background: #404040;
   color: #fff;
 }
-.mtg-watched-action.undo {
+.tn-watched-action.undo {
   background: #7c4dff;
   color: #fff;
 }
-.mtg-watched-action.undo:hover {
+.tn-watched-action.undo:hover {
   background: #6a3df0;
 }
 
-.mtg-watched-keyboard-hint {
+.tn-watched-keyboard-hint {
   font-size: 11px;
   color: #999;
   margin-top: 4px;
 }
-html[dark] .mtg-watched-keyboard-hint {
+html[dark] .tn-watched-keyboard-hint {
   color: #888;
 }
 
-.mtg-watched-focus {
+.tn-watched-focus {
   outline: 2px solid #7c4dff;
   outline-offset: 2px;
 }
 
 /* Undo toast */
-.mtg-watched-toast {
+.tn-watched-toast {
   position: fixed;
   bottom: 24px;
   right: 24px;
@@ -236,7 +236,7 @@ html[dark] .mtg-watched-keyboard-hint {
   gap: 10px;
   animation: mtgWatchedSlideIn 0.2s ease;
 }
-html[dark] .mtg-watched-toast {
+html[dark] .tn-watched-toast {
   background: #212121;
 }
 @keyframes mtgWatchedSlideIn {
@@ -244,7 +244,7 @@ html[dark] .mtg-watched-toast {
   to { transform: translateY(0); opacity: 1; }
 }
 
-.mtg-watched-toast .mtg-watched-action {
+.tn-watched-toast .tn-watched-action {
   background: #7c4dff;
   color: #fff;
   width: auto;
@@ -254,7 +254,7 @@ html[dark] .mtg-watched-toast {
   margin-left: auto;
 }
 
-.mtg-watched-empty {
+.tn-watched-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -263,8 +263,8 @@ html[dark] .mtg-watched-toast {
   text-align: center;
   color: #606060;
 }
-html[dark] .mtg-watched-empty {
+html[dark] .tn-watched-empty {
   color: #aaa;
 }
-.mtg-watched-empty-title { font-weight: 600; margin-bottom: 4px; font-size: 15px; }
-.mtg-watched-empty-body { font-size: 13px; max-width: 320px; line-height: 1.5; }
+.tn-watched-empty-title { font-weight: 600; margin-bottom: 4px; font-size: 15px; }
+.tn-watched-empty-body { font-size: 13px; max-width: 320px; line-height: 1.5; }

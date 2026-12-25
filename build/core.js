@@ -551,7 +551,7 @@
   function importPreview(jsonString) {
     let raw;
     try { raw = JSON.parse(jsonString); } catch (e) { throw new Error('Invalid JSON file'); }
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Not a MyTube Groups backup');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Not a TubeNexus AI backup');
     const data = normalizeData(raw);
     return {
       ok: true,

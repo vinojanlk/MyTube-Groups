@@ -1403,7 +1403,7 @@ function withTimeout(promise, ms, what) {
 
     // Signal that discovery is starting.
     els.syncStatusText.textContent = 'Discovering subscriptions…';
-    console.log('[MyTube][diag] syncSubscriptionsFlow: sending mytube-discover-subscriptions to active tab ' + tab.id + ' (mode=' + mode + ')');
+    console.log('[TubeNexus][diag] syncSubscriptionsFlow: sending mytube-discover-subscriptions to active tab ' + tab.id + ' (mode=' + mode + ')');
 
     const response = await withTimeout(
       new Promise((resolve, reject) => {
@@ -1419,11 +1419,11 @@ function withTimeout(promise, ms, what) {
 
     if (!response || response.error) {
       const msg = response && response.error ? response.error : 'No response from background sync controller';
-      console.error('[MyTube][diag] syncSubscriptionsFlow: discovery failed', { mode, error: msg });
+      console.error('[TubeNexus][diag] syncSubscriptionsFlow: discovery failed', { mode, error: msg });
       throw new Error(msg);
     }
 
-    console.log('[MyTube][diag] syncSubscriptionsFlow: discovery returned ' + (response.channels ? response.channels.length : 0) + ' channels');
+    console.log('[TubeNexus][diag] syncSubscriptionsFlow: discovery returned ' + (response.channels ? response.channels.length : 0) + ' channels');
 
     const channels = response.channels || [];
     total = channels.length;
@@ -1499,7 +1499,7 @@ async function cancelSyncFlow() {
   // Abort any in-progress discovery across all tabs and the background temp-tab discovery.
   const api = globalThis.browser || globalThis.chrome;
   if (api && api.tabs && api.runtime) {
-    console.log('[MyTube][diag] cancelSyncFlow: broadcasting abort to all tabs and background');
+    console.log('[TubeNexus][diag] cancelSyncFlow: broadcasting abort to all tabs and background');
     try {
       const tabs = await api.tabs.query({});
       for (const tab of tabs || []) {
@@ -1508,7 +1508,7 @@ async function cancelSyncFlow() {
         }
       }
     } catch (e) {
-      console.error('[MyTube][diag] cancelSyncFlow: tab query failed', e && e.message);
+      console.error('[TubeNexus][diag] cancelSyncFlow: tab query failed', e && e.message);
     }
     api.runtime.sendMessage({ type: 'mytube-abort-discovery' }).catch(() => {});
   }

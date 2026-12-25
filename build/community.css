@@ -4,33 +4,33 @@
  * Dark and light themes. Compact searchable post grid.
  * Native YouTube compatible — does not override YouTube core styles.
  */
-.mtg-community {
+.tn-community {
   font-family: Roboto, Arial, sans-serif;
   color: #222;
   background: #f9f9f9;
 }
-html[dark] .mtg-community,
-body[dark] .mtg-community {
+html[dark] .tn-community,
+body[dark] .tn-community {
   background: #212121;
   color: #f1f1f1;
 }
 
 /* Posts section header */
-.mtg-community h2 {
+.tn-community h2 {
   font-size: 15px;
   margin: 0 0 12px;
   color: #222;
   border-bottom: 1px solid #e0e0e0;
   padding-bottom: 8px;
 }
-html[dark] .mtg-community h2,
-body[dark] .mtg-community h2 {
+html[dark] .tn-community h2,
+body[dark] .tn-community h2 {
   color: #f1f1f1;
   border-color: #3f3f3f;
 }
 
 /* Source badge */
-.mtg-community .mtg-source-badge {
+.tn-community .tn-source-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -44,33 +44,33 @@ body[dark] .mtg-community h2 {
   color: #1a73e8;
   white-space: nowrap;
 }
-html[dark] .mtg-community .mtg-source-badge {
+html[dark] .tn-community .tn-source-badge {
   background: #1a3a5c;
   color: #9bb8f4;
 }
-.mtg-community .mtg-source-badge.fallback {
+.tn-community .tn-source-badge.fallback {
   background: #f2f2f2;
   color: #666;
 }
-html[dark] .mtg-community .mtg-source-badge.fallback {
+html[dark] .tn-community .tn-source-badge.fallback {
   background: #2b2b2b;
   color: #aaa;
 }
 
 /* Posts toolbar */
-.mtg-community .mtg-toolbar {
+.tn-community .tn-toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-bottom: 14px;
   flex-wrap: wrap;
 }
-.mtg-community .mtg-search-wrap {
+.tn-community .tn-search-wrap {
   position: relative;
   flex: 1;
   min-width: 200px;
 }
-.mtg-community .mtg-search {
+.tn-community .tn-search {
   width: 100%;
   padding: 7px 10px 7px 32px;
   border: 1px solid #ccc;
@@ -78,12 +78,12 @@ html[dark] .mtg-community .mtg-source-badge.fallback {
   font-size: 13px;
   background: #fff;
 }
-html[dark] .mtg-community .mtg-search {
+html[dark] .tn-community .tn-search {
   background: #212121;
   border-color: #3f3f3f;
   color: #f1f1f1;
 }
-.mtg-community .mtg-search-ico {
+.tn-community .tn-search-ico {
   position: absolute;
   left: 10px;
   top: 50%;
@@ -93,7 +93,7 @@ html[dark] .mtg-community .mtg-search {
   height: 16px;
   pointer-events: none;
 }
-.mtg-community .mtg-btn {
+.tn-community .tn-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -107,56 +107,56 @@ html[dark] .mtg-community .mtg-search {
   cursor: pointer;
   white-space: nowrap;
 }
-html[dark] .mtg-community .mtg-btn {
+html[dark] .tn-community .tn-btn {
   background: #212121;
   border-color: #3f3f3f;
   color: #f1f1f1;
 }
-.mtg-community .mtg-btn:hover {
+.tn-community .tn-btn:hover {
   background: #f2f2f2;
 }
-html[dark] .mtg-community .mtg-btn:hover {
+html[dark] .tn-community .tn-btn:hover {
   background: #2a2a2a;
 }
-.mtg-community .mtg-btn.primary {
+.tn-community .tn-btn.primary {
   background: #7c4dff;
   color: #fff;
   border-color: #7c4dff;
 }
-.mtg-community .mtg-btn.primary:hover {
+.tn-community .tn-btn.primary:hover {
   background: #6a3df0;
 }
-.mtg-community .mtg-btn.secondary {
+.tn-community .tn-btn.secondary {
   background: #00bcd4;
   color: #fff;
   border-color: #00bcd4;
 }
-.mtg-community .mtg-btn.secondary:hover {
+.tn-community .tn-btn.secondary:hover {
   background: #00a3bb;
 }
-.mtg-community .mtg-btn.small {
+.tn-community .tn-btn.small {
   padding: 5px 10px;
   font-size: 12px;
 }
-.mtg-community .mtg-btn[disabled] {
+.tn-community .tn-btn[disabled] {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 /* Post list / grid */
-.mtg-community .mtg-posts-grid {
+.tn-community .tn-posts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
 }
-.mtg-community .mtg-posts-list {
+.tn-community .tn-posts-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
 /* Post card */
-.mtg-community .mtg-post-card {
+.tn-community .tn-post-card {
   background: #fff;
   border: 1px solid #ddd;
   border-radius: 8px;
@@ -166,25 +166,25 @@ html[dark] .mtg-community .mtg-btn:hover {
   gap: 8px;
   min-height: 140px;
 }
-html[dark] .mtg-community .mtg-post-card {
+html[dark] .tn-community .tn-post-card {
   background: #212121;
   border-color: #3f3f3f;
   color: #f1f1f1;
 }
-.mtg-community .mtg-post-card:hover {
+.tn-community .tn-post-card:hover {
   border-color: #bbb;
 }
-html[dark] .mtg-community .mtg-post-card:hover {
+html[dark] .tn-community .tn-post-card:hover {
   border-color: #4a4a4a;
 }
 
 /* Post header: avatar + channel name + pub date + read badge */
-.mtg-community .mtg-post-header {
+.tn-community .tn-post-header {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.mtg-community .mtg-post-avatar {
+.tn-community .tn-post-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -192,14 +192,14 @@ html[dark] .mtg-community .mtg-post-card:hover {
   background: #e5e5e5;
   flex: 0 0 auto;
 }
-html[dark] .mtg-community .mtg-post-avatar {
+html[dark] .tn-community .tn-post-avatar {
   background: #3f3f3f;
 }
-.mtg-community .mtg-post-info {
+.tn-community .tn-post-info {
   flex: 1;
   min-width: 0;
 }
-.mtg-community .mtg-post-channel {
+.tn-community .tn-post-channel {
   font-weight: 500;
   font-size: 13px;
   color: #222;
@@ -207,19 +207,19 @@ html[dark] .mtg-community .mtg-post-avatar {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html[dark] .mtg-community .mtg-post-channel {
+html[dark] .tn-community .tn-post-channel {
   color: #f1f1f1;
 }
-.mtg-community .mtg-post-date {
+.tn-community .tn-post-date {
   font-size: 11px;
   color: #606060;
 }
-html[dark] .mtg-community .mtg-post-date {
+html[dark] .tn-community .tn-post-date {
   color: #aaa;
 }
 
 /* Read / unread badge */
-.mtg-community .mtg-read-badge {
+.tn-community .tn-read-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -229,29 +229,29 @@ html[dark] .mtg-community .mtg-post-date {
   font-weight: 600;
   white-space: nowrap;
 }
-.mtg-community .mtg-read-badge.unread {
+.tn-community .tn-read-badge.unread {
   background: #fff3e0;
   color: #e65100;
   border: 1px solid #ffe0b2;
 }
-html[dark] .mtg-community .mtg-read-badge.unread {
+html[dark] .tn-community .tn-read-badge.unread {
   background: #3e2723;
   color: #ffb74d;
   border-color: #bf360c;
 }
-.mtg-community .mtg-read-badge.read {
+.tn-community .tn-read-badge.read {
   background: #e8f5e9;
   color: #2e7d32;
   border: 1px solid #c8e6c9;
 }
-html[dark] .mtg-community .mtg-read-badge.read {
+html[dark] .tn-community .tn-read-badge.read {
   background: #1b5e20;
   color: #a5d6a7;
   border-color: #2e7d32;
 }
 
 /* Post text */
-.mtg-community .mtg-post-text {
+.tn-community .tn-post-text {
   font-size: 13px;
   line-height: 1.5;
   color: #333;
@@ -259,18 +259,18 @@ html[dark] .mtg-community .mtg-read-badge.read {
   white-space: pre-wrap;
   word-break: break-word;
 }
-html[dark] .mtg-community .mtg-post-text {
+html[dark] .tn-community .tn-post-text {
   color: #e0e0e0;
 }
 
 /* Post images */
-.mtg-community .mtg-post-images {
+.tn-community .tn-post-images {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 6px;
 }
-.mtg-community .mtg-post-image {
+.tn-community .tn-post-image {
   width: 100px;
   height: 75px;
   border-radius: 6px;
@@ -278,12 +278,12 @@ html[dark] .mtg-community .mtg-post-text {
   background: #e5e5e5;
   cursor: pointer;
 }
-html[dark] .mtg-community .mtg-post-image {
+html[dark] .tn-community .tn-post-image {
   background: #3f3f3f;
 }
 
 /* Post engagement */
-.mtg-community .mtg-post-engagement {
+.tn-community .tn-post-engagement {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -291,12 +291,12 @@ html[dark] .mtg-community .mtg-post-image {
   color: #606060;
   margin-top: 6px;
 }
-html[dark] .mtg-community .mtg-post-engagement {
+html[dark] .tn-community .tn-post-engagement {
   color: #aaa;
 }
 
 /* Post actions */
-.mtg-community .mtg-post-actions {
+.tn-community .tn-post-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -304,10 +304,10 @@ html[dark] .mtg-community .mtg-post-engagement {
   border-top: 1px solid #e5e5e5;
   padding-top: 8px;
 }
-html[dark] .mtg-community .mtg-post-actions {
+html[dark] .tn-community .tn-post-actions {
   border-color: #3f3f3f;
 }
-.mtg-community .mtg-post-action-btn {
+.tn-community .tn-post-action-btn {
   width: 28px;
   height: 28px;
   border: none;
@@ -319,45 +319,45 @@ html[dark] .mtg-community .mtg-post-actions {
   place-items: center;
   font-size: 12px;
 }
-html[dark] .mtg-community .mtg-post-action-btn {
+html[dark] .tn-community .tn-post-action-btn {
   background: #303030;
   color: #aaa;
 }
-.mtg-community .mtg-post-action-btn:hover {
+.tn-community .tn-post-action-btn:hover {
   background: #e0e0e0;
   color: #222;
 }
-html[dark] .mtg-community .mtg-post-action-btn:hover {
+html[dark] .tn-community .tn-post-action-btn:hover {
   background: #404040;
   color: #fff;
 }
 
 /* Open on YouTube button */
-.mtg-community .mtg-btn-open {
+.tn-community .tn-btn-open {
   margin-left: auto;
   padding: 6px 12px;
   font-size: 12px;
 }
 
 /* Empty state */
-.mtg-community .mtg-empty {
+.tn-community .tn-empty {
   padding: 40px 20px;
   text-align: center;
   color: #606060;
 }
-html[dark] .mtg-community .mtg-empty {
+html[dark] .tn-community .tn-empty {
   color: #aaa;
 }
-.mtg-community .mtg-empty-title {
+.tn-community .tn-empty-title {
   font-weight: 600;
   margin-bottom: 4px;
 }
-.mtg-community .mtg-empty-body {
+.tn-community .tn-empty-body {
   font-size: 13px;
 }
 
 /* Fallback notice */
-.mtg-community .mtg-fallback-notice {
+.tn-community .tn-fallback-notice {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -365,12 +365,12 @@ html[dark] .mtg-community .mtg-empty {
   color: #666;
   margin-bottom: 10px;
 }
-html[dark] .mtg-community .mtg-fallback-notice {
+html[dark] .tn-community .tn-fallback-notice {
   color: #aaa;
 }
 
 /* Loading state */
-.mtg-community .mtg-loading {
+.tn-community .tn-loading {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -378,10 +378,10 @@ html[dark] .mtg-community .mtg-fallback-notice {
   padding: 24px;
   color: #606060;
 }
-html[dark] .mtg-community .mtg-loading {
+html[dark] .tn-community .tn-loading {
   color: #aaa;
 }
-.mtg-community .mtg-spinner {
+.tn-community .tn-spinner {
   width: 24px;
   height: 24px;
   border: 3px solid #e0e0e0;
@@ -389,7 +389,7 @@ html[dark] .mtg-community .mtg-loading {
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
-html[dark] .mtg-community .mtg-spinner {
+html[dark] .tn-community .tn-spinner {
   border-color: #3f3f3f;
   border-top-color: #00bcd4;
 }
@@ -398,7 +398,7 @@ html[dark] .mtg-community .mtg-spinner {
 }
 
 /* Read-all controls */
-.mtg-community .mtg-read-controls {
+.tn-community .tn-read-controls {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -407,17 +407,17 @@ html[dark] .mtg-community .mtg-spinner {
 }
 
 /* Read count badge */
-.mtg-community .mtg-count-badge {
+.tn-community .tn-count-badge {
   font-size: 12px;
   color: #606060;
   background: #f2f2f2;
   padding: 2px 8px;
   border-radius: 10px;
 }
-html[dark] .mtg-community .mtg-count-badge {
+html[dark] .tn-community .tn-count-badge {
   background: #2b2b2b;
   color: #aaa;
 }
 
 /* Dialog: mark as read/unread confirm */
-.mtg-community .mtg-dialog-panel { max-width: 520px; }
+.tn-community .tn-dialog-panel { max-width: 520px; }
