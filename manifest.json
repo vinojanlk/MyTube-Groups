@@ -31,7 +31,9 @@
         "build/feed.js",
         "build/watched.js",
         "build/deck.js",
-        "build/community.js"
+        "build/community.js",
+        "build/playback.js",
+        "build/alerts.js"
       ],
       "css": [
         "build/content.css",

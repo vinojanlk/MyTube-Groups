@@ -27,6 +27,7 @@
 - **Watch Tracker** — Unlimited local watched-video management: mark videos watched/unwatched, bulk mark with undo, timestamps, duplicate prevention, automatic playback-progress detection (85% default threshold), Mark as Watched controls on YouTube Home/Subscriptions/Channel/Nexus Feed cards, unwatched counters per group including nested subgroups, local-only storage with backup/restore, cross-tab sync, no data sent to Gemini.
 - **Nexus Deck** — Professional multi-column video management workspace opened from YouTube. Each column shows a subscription group, nested group, channel, selected tags, saved smart filter, or playlist with independent configuration (title, icon, width, sorting, filtering, watched-state hide). Columns are independently scrollable, draggable/reorderable, resizable, and persist their layouts. Includes a playback queue (add/remove/reorder/clear/play-next), cached unwatched counts, and fullscreen mode. Built on Nexus Feed, Watch Tracker, Smart Filters, and Icon Studio — no duplicated functionality.
 - **Community Pulse** — Dedicated community posts interface integrated with Nexus Groups, Nexus Feed and Nexus Deck. Each group shows community posts from member channels with read/unread tracking, refresh, search, and channel Posts page links. No authorized public data source exists for YouTube community posts, so posts are shown via clearly labeled channel Posts page links (no fabricated data).
+- **Play All & Nexus Alerts** — Group-based playback management (play all / unwatched only, newest/oldest/shuffle ordering, nested subgroups, deduped video IDs, integration with the Nexus Deck playback queue, YouTube watch URLs) plus optional group-specific notifications (enable/disable per group, custom checking intervals, quiet hours, new upload detection, notification dedup + history, click-to-open video, permission requested only when enabled, no historical notifications on first setup).
 
 ---
 
@@ -53,7 +54,7 @@ Build both packages:
 python scripts/pack.py
 ```
 
-This produces `mytube-groups-chrome.zip` (~122 KB, 25 entries) and `mytube-groups-firefox.zip` (~122 KB, 25 entries).
+This produces `mytube-groups-chrome.zip` (~129 KB, 27 entries) and `mytube-groups-firefox.zip` (~129 KB, 27 entries).
 
 ---
 
@@ -129,7 +130,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **230 tests, 0 failures.** (175 pre-existing + 17 Watch Tracker + 17 Nexus Deck + 21 Community Pulse tests.)
+Baseline: **262 tests, 0 failures.** (175 pre-existing + 17 Watch Tracker + 17 Nexus Deck + 21 Community Pulse + 18 Icon Studio + 32 Play All + Nexus Alerts tests.)
 
 No Selenium is used. Tests run in Node directly.
 
@@ -147,11 +148,13 @@ MyTube-Groups/
 │   ├── background.js      # Service worker / event page
 │   ├── deck.js            # Multi-column workspace (Nexus Deck)
 │   ├── deck.css           # Deck theming
+│   ├── playback.js        # Play All engine + Deck queue integration
+│   ├── alerts.js          # Nexus Alerts notification engine
 │   ├── dashboard.css      # Dashboard styles
 │   └── content.css        # Content styles
 ├── dashboard.html         # Dashboard HTML
 ├── manifest.json          # Extension manifest (MV3)
-├── tests/                 # Regression test suite (136 + Nexus Feed tests)
+├── tests/                 # Regression test suite (includes playback.test.js, alerts.test.js)
 ├── scripts/               # Build/pack scripts
 │   └── pack.py            # Builds Chrome + Firefox ZIPs
 ├── README.md              # This file
@@ -175,7 +178,7 @@ Run the full regression suite:
 node --test tests/*.test.js tests/*.test.mjs
 ```
 
-Baseline: **209 tests, 0 failures.**
+Baseline: **262 tests, 0 failures.** (includes all prior phases plus Play All + Nexus Alerts)
 
 No Selenium is used. Tests run in Node directly.
 

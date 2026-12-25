@@ -149,6 +149,22 @@ Status legend: [DONE] verified · [PARTIAL] exists but incomplete/unverified · 
 - [DONE] README.md — Community Pulse section documented; package sizes updated; test count 230
 - [DONE] PROJECT_ROADMAP.md — Phase I milestone tracked
 
+## Phase J — Play All & Nexus Alerts (COMPLETE — pending CI verification)
+- [DONE] `build/playback.js` — UMD module (`TubeNexusPlayback`): `buildPlayQueue()` collects group + nested subgroup videos, dedupes by video ID, excludes watched if option set, supports query/date-range filters, sorts newest/oldest/shuffle (deterministic seed); `playAll()` returns ordered video ID array; `addToDeckQueue()` integrates with existing `DeckState.queue` helpers preserving queue state; `openVideoOnYouTube()`/`openPlaylistOnYouTube()` return YouTube watch URLs (auto-play cannot be forced due to browser autoplay policy); constants `PLAY_ALL`, `PLAY_UNWATCHED`, `SORT_NEWEST`, `SORT_OLDEST`, `SORT_SHUFFLE`.
+- [DONE] `build/alerts.js` — UMD module (`TubeNexusAlerts`): `AlertsConfig` per-group enable/disable, check interval, last-checked timestamps, quiet hours (wrap-around midnight support); `AlertsHistory` with notification dedup (groupId:videoId), unread counters, read/unread, history trimming to 200 entries; `checkForNewVideos()` fetches feeds, returns only videos published after lastChecked (never historical on first setup), excludes watched option, skips quiet hours and disabled groups; `combineNotifications()` batches multiple uploads into one payload; `requestNotificationPermission()` only when user enables feature; `showNotification()` mockable for tests; storage key `myTubeAlertsData`.
+- [DONE] `manifest.json` — added `build/playback.js` and `build/alerts.js` to content_scripts JS array.
+- [DONE] `scripts/pack.py` — added playback.js/alerts.js to REQUIRED_FILES and manifest validation expected_js (both browsers).
+- [DONE] `tests/packaging.test.js` — added playback.js/alerts.js to REQUIRED list; updated Chrome manifest expected_js assertion.
+- [DONE] `tests/firefox-compat.test.js` — updated content_scripts JS assertion to include playback.js/alerts.js.
+- [DONE] `tests/playback.test.js` — 14 unit tests: dedup, newest/oldest/shuffle (deterministic seed), excludes watched, query filter, date-range filter, playAll, addToDeckQueue dedup+preserve, openVideo/openPlaylist watch URLs, constants.
+- [DONE] `tests/alerts.test.js` — 18 unit tests: config defaults/get/set/enable/disable/interval/quiet hours/shouldCheck; history dedup/unread/markRead/getHistory; combineNotifications (single/multiple/empty); inQuietHours wrap-around; checkForNewVideos (new vs historical, nested subgroups, quiet hours, disabled group, watched exclusion, not-due); requestNotificationPermission; alertsPayload serialization; constants.
+- [DONE] `node --check` passes on build/playback.js, build/alerts.js, tests/playback.test.js, tests/alerts.test.js.
+- [DONE] `python scripts/pack.py` — OK: chrome.zip ~129 KB 27 entries; firefox.zip ~129 KB 27 entries.
+- [DONE] `node --test tests/*.test.js tests/*.test.mjs` — 262 pass, 0 fail (230 existing + 32 playback/alerts tests).
+- [DONE] README.md — Play All & Nexus Alerts section; package sizes (~129 KB, 27 entries); test count 262.
+- [DONE] PROJECT_ROADMAP.md — Phase J milestone tracked.
+- [DONE] Committed and pushed to `fix/mv3-runtime-errors` (not merged into main).
+
 ## Known remaining items
 1. Live browser/YouTube verification not yet completed — extension must be loaded unpacked in chrome://extensions and tested on youtube.com.
 2. Proprietary inherited files remain in the repo but are excluded from release ZIPs (by design).
